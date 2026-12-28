@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>River farm</title>
+<meta name="claude:search" content="A pixel art farming game played in the browser by touch, mouse or keyboard. It opens on empty brown soil with a river through the middle; a small farmer walks with an on-screen joystick while buttons till, plant, water, fertilize and harvest; crops go by cart into storage to be sold, or made into products in a factory that needs upkeep. Crows and insects trouble the crops until chased off or caught, the river sometimes floods and winter frost kills most crops left in the field. The player also digs water channels, builds bridges, grass, fences, trees, a coop and a cottage. A cosy top-down farm sim in the vein of Stardew Valley or Harvest Moon.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&family=Pixelify+Sans:wght@700&display=swap">
+<style>
+:root{color-scheme:dark;--plum:#2a1b2e;--plum2:#432c47;--edge:#160d19;--ink:#fbeedd;--soft:#d5bfc9;--pink:#f0517b;--gold:#ffcf4d;--river:#7fd0de}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:#6b3f2b;color:var(--ink);font:20px/1.2 "Jersey 10",ui-monospace,monospace;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+canvas{image-rendering:pixelated}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer;background:var(--plum2);min-height:44px;border-radius:0}
+button:focus-visible{outline:3px solid var(--river);outline-offset:2px}
+.slab{background:var(--plum);box-shadow:0 0 0 3px var(--edge),0 6px 0 3px #160d1966}
+#top{position:fixed;top:calc(10px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));right:calc(10px + env(safe-area-inset-right));display:flex;gap:12px;align-items:flex-start;pointer-events:none;flex-wrap:wrap}
+#top>*{pointer-events:auto}
+.stat{display:flex;align-items:center;gap:7px;height:44px;padding:0 12px;font-size:23px;white-space:nowrap}
+.stat canvas{width:24px;height:24px}
+#menuBtn{margin-left:auto;width:44px;padding:0;display:grid;place-items:center;background:var(--plum)}
+#menuBtn i,#menuBtn i::before,#menuBtn i::after{display:block;width:20px;height:3px;background:var(--ink)}
+#menuBtn i{position:relative}#menuBtn i::before,#menuBtn i::after{content:"";position:absolute}#menuBtn i::before{top:-7px}#menuBtn i::after{top:7px}
+#goal{flex-basis:100%;display:flex;pointer-events:none}
+#goal p{margin:0;padding:7px 12px;font-size:20px;max-width:100%}
+#floodIn,#winterIn{margin:0;padding:7px 12px;font-size:20px;background:#1f5f8a}#winterIn{background:#e4edf5;color:#22324a}
+#goal b{color:var(--gold);font-weight:400;white-space:nowrap}
+#bottom{position:fixed;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom));padding:0 10px;display:flex;flex-direction:column;align-items:flex-end;gap:12px;pointer-events:none}
+#bottom>*{pointer-events:auto}
+#toast{min-height:0;padding:8px 14px;font-size:20px;text-align:center;max-width:min(100%,460px);pointer-events:none!important}
+#tray{display:flex;gap:4px;padding:4px;max-width:100%;overflow-x:auto;touch-action:pan-x;scrollbar-width:none}
+#tray::-webkit-scrollbar{display:none}
+#tray button{flex:none;width:76px;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:18px;line-height:1.1}
+#tray canvas{width:36px;height:36px}
+#tray span{display:flex;align-items:center;gap:3px;color:var(--gold)}
+#tray .lock{color:var(--soft)}#tray .lock canvas{filter:brightness(0) opacity(.45)}#tray .lock span{color:var(--soft)}
+#tray .on{background:var(--pink);color:#fff}
+#tray .on span{color:#fff}
+#toast,#tray{align-self:center}
+#hold{padding:5px 10px;font-size:19px;white-space:pre}
+.pad{display:grid;grid-template-columns:repeat(3,62px);gap:4px;padding:4px}
+.pad button{height:62px;padding:4px 0 3px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;font-size:17px;line-height:1.1;position:relative;color:var(--soft);touch-action:none}
+.pad canvas{width:36px;height:36px;opacity:.6;pointer-events:none}
+.pad .on,#b-place{background:var(--pink);color:#fff}.pad .on canvas,#b-place canvas,#b-remove canvas,#b-done canvas{opacity:1}
+#b-seed,#b-build,#b-market{height:54px;background:var(--plum);color:var(--ink)}
+#b-seed canvas,#b-build canvas,#b-market canvas{width:24px;height:24px;opacity:1}
+#buildPad{margin-top:64px}
+.pad .down{filter:brightness(1.25);transform:translateY(2px)}
+.pad em{position:absolute;top:2px;right:2px;font-style:normal;font-size:17px;background:var(--edge);color:var(--ink);padding:0 4px}
+#zone{position:fixed;left:0;top:130px;bottom:0;width:calc(100% - 214px);max-width:60%;touch-action:none}
+#stick{position:absolute;left:calc(16px + env(safe-area-inset-left));bottom:calc(34px + env(safe-area-inset-bottom));width:116px;height:116px;border-radius:50%;background:#2a1b2e88;box-shadow:inset 0 0 0 4px #fbeedd77,0 0 0 3px #160d1966;display:grid;place-items:center;pointer-events:none}
+#knob{width:54px;height:54px;border-radius:50%;background:var(--ink);box-shadow:inset 0 -6px 0 var(--soft),0 0 0 3px var(--edge)}
+#stick.down{background:#2a1b2ebb}
+#sheet{position:fixed;inset:0;display:grid;place-items:end center;background:#160d1988;padding:10px 13px calc(16px + env(safe-area-inset-bottom))}
+#sheet>div{width:100%;max-width:460px;max-height:80dvh;overflow:auto;padding:16px;touch-action:pan-y}
+@media(min-width:700px){#sheet{place-items:center}}
+h2{margin:0 0 4px;font-size:34px;line-height:1;font-weight:400}
+#sheet p{margin:0 0 12px;color:var(--soft)}
+#sheet p b{color:var(--gold);font-weight:400}
+.row{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 0;border-top:2px solid var(--plum2)}
+.row canvas{width:36px;height:36px}.row small{display:block;font-size:18px;color:var(--soft)}.row small.hot{color:var(--gold)}
+h3{margin:16px 0 6px;font-size:22px;font-weight:400}.two{display:flex;gap:4px}.row button{padding:0 11px}button:disabled{opacity:.45;cursor:default}
+.bar{height:16px;background:var(--edge);margin:4px 0 8px}.bar i{display:block;height:100%}
+.btns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.btns button{flex:1 1 130px;padding:8px 14px}
+.go{background:var(--pink);color:#fff}
+#title{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;padding:calc(13vh + env(safe-area-inset-top)) 20px calc(12vh + env(safe-area-inset-bottom));pointer-events:none}
+#title h1{margin:0;font-size:clamp(52px,16vw,104px);line-height:.9;font-weight:700;font-family:"Pixelify Sans",ui-monospace,monospace;color:#fff3df;text-shadow:0 4px 0 var(--edge),4px 0 0 var(--edge),-4px 0 0 var(--edge),0 -4px 0 var(--edge),0 10px 0 #160d1999}
+#title p{margin:20px auto 0;display:inline-block;padding:8px 14px;font-size:22px;max-width:320px}
+#title button{pointer-events:auto;font-size:26px;padding:12px 44px;box-shadow:0 0 0 4px var(--edge),0 10px 0 4px #160d1999}
+#title button:disabled{background:var(--plum2);font-size:22px;cursor:default}
+</style>
+</head>
+<body>
+<canvas id="view" role="img" aria-label="Your farm"></canvas>
+<div id="top" hidden>
+  <div class="slab stat"><canvas data-i="coin"></canvas><span id="coins">0</span></div>
+  <div class="slab stat"><span id="clock">Day 1</span></div>
+  <button id="menuBtn" class="slab" aria-label="Menu"><i></i></button>
+  <div id="goal"><p class="slab"><span id="goalText"></span> <b id="goalNum"></b></p></div>
+  <p id="floodIn" class="slab" hidden></p><p id="winterIn" class="slab" hidden></p>
+</div>
+<div id="zone" hidden><div id="stick"><i id="knob"></i></div></div>
+<div id="bottom" hidden>
+  <div id="toast" class="slab" role="status" hidden></div>
+  <div id="tray" class="slab" hidden></div>
+  <div id="hold" class="slab" hidden></div>
+  <div id="pad" class="slab pad"></div>
+  <div id="buildPad" class="slab pad" hidden></div>
+</div>
+<div id="title"><div><h1>River<br>farm</h1><p class="slab">Bare soil, one river, and 3 tomato seeds.</p></div><button id="play" class="go" disabled>Finding your farm…</button></div>
+<div id="sheet" hidden><div class="slab" id="sheetBody" role="dialog" aria-modal="true"></div></div>
+<script>
+{
+const $=i=>document.getElementById(i), T=16, W=26, H=40, N=W*H;
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+
+/* ---------- Game data ---------- */
+// secs: growing time while the soil is wet. again: seconds to regrow after a harvest.
+const CROPS={
+  tomato:{name:'Tomato',cost:6,sell:5,secs:40,need:0,again:35},
+  radish:{name:'Radish',cost:2,sell:6,secs:25,need:15},
+  carrot:{name:'Carrot',cost:5,sell:14,secs:45,need:60},
+  wheat:{name:'Wheat',cost:8,sell:26,secs:75,need:150},
+  corn:{name:'Corn',cost:30,sell:75,secs:150,need:450},
+  pumpkin:{name:'Pumpkin',cost:60,sell:170,secs:240,need:1200}};
+// What the factory turns each crop into: 3 crops make 1 product, worth about 1.7 times the raw crops
+const MADE={
+  tomato:{id:'sauce',name:'Tomato sauce',sell:26},radish:{id:'pickles',name:'Pickled radish',sell:31},
+  carrot:{id:'juice',name:'Carrot juice',sell:72},wheat:{id:'bread',name:'Bread',sell:132},
+  corn:{id:'popcorn',name:'Popcorn',sell:380},pumpkin:{id:'pie',name:'Pumpkin pie',sell:860},
+  apple:{id:'jam',name:'Apple jam',sell:52},egg:{id:'mayo',name:'Mayonnaise',sell:72}};
+const GOODS={...CROPS,apple:{name:'Apple',sell:10},egg:{name:'Egg',sell:14},...Object.fromEntries(Object.values(MADE).map(m=>[m.id,m]))};
+const BATCH=3, MAKE=20, WEAR=5, SERVICE=40, REPAIR=80; // crops per product, seconds each, wear per product (%), coins for a full service, coins after a breakdown
+const BUILDS={
+  cart:{name:'Cart',cost:0},store:{name:'Storage',cost:0,w:2,h:2},
+  channel:{name:'Channel',cost:12},bridge:{name:'Bridge',cost:25},grass:{name:'Grass',cost:1},
+  path:{name:'Path',cost:2},fence:{name:'Fence',cost:3},scare:{name:'Scarecrow',cost:15},tree:{name:'Apple tree',cost:60},
+  coop:{name:'Coop',cost:200,w:2,h:2},factory:{name:'Factory',cost:250,w:3,h:2},house:{name:'Cottage',cost:400,w:3,h:2}};
+const DAY=240, WET=90, CAN=12, HANDS=6, CART=24, FERT=4, TREE=90, EGG=45, SCARE=4, HENS=5; // the last two: tiles kept free of crows by a scarecrow, of insects by hens
+const REACH=2, SILT=2, CREST=.6, EBB=.68; // flood: tiles from the river, harvests the soil stays rich, times of day it comes and goes
+const COLD=3, YEAR=12, NOTICE=3, TOLL=.7; // winter: days it lasts, days from one to the next, days of warning, share of field crops lost
+const GOALS=[
+  ['Till 3 patches of soil with the hoe',s=>s.till,3,0],
+  ['Plant your 3 tomato seeds',s=>s.plant,3,0],
+  ['Water 2 beds away from the river',s=>s.water,2,0],
+  ['Harvest 3 tomatoes when they turn red',s=>s.harvest,3,0],
+  ['Fertilize a growing crop',s=>s.fert,1,5],
+  ['Place your free cart from Build',()=>+built('cart'),1,0],
+  ['Place your free storage from Build',()=>+built('store'),1,0],
+  ['Move 3 crops into storage',s=>s.stored,3,5],
+  ['Earn 15 coins at the market',s=>s.sold,15,10],
+  ['Dig a channel to carry the river inland',s=>s.channel,1,15],
+  ['Buy more land at the market',s=>s.land,1,15],
+  ['Bridge the river and cross it',s=>s.cross,1,40],
+  ['Grow 12 patches of grass',s=>s.grass,12,20],
+  ['Plant an apple tree',s=>s.tree,1,30],
+  ['Harvest 40 crops',s=>s.harvest,40,100],
+  ['Build a coop',s=>s.coop,1,100],
+  ['Build a cottage',s=>s.house,1,200],
+  // saves store the goal by position, so new goals only go at the end
+  ['Chase off 5 crows',s=>s.crows,5,50],
+  ['Catch 10 insects',s=>s.bugs,10,50],
+  ['Harvest 6 crops from flood-enriched soil',s=>s.silt,6,60],
+  ['See a winter through',s=>s.winters,1,100],
+  ['Build a factory beside your storage',s=>s.factory,1,50],
+  ['Make 10 products in the factory',s=>s.made,10,100]];
+
+/* ---------- Pixel art: one character per pixel ---------- */
+const PAL={o:'#2b1a24',Y:'#f2c14e',y:'#c98a2e',s:'#e9ab7c',h:'#6a3426',R:'#e2496f',r:'#a82c52',B:'#3f6fa8',b:'#2c4d7d',k:'#4a2b28',
+  G:'#5fae45',g:'#37803c',l:'#a4d65e',O:'#f0812f',q:'#c0561f',W:'#fff6e4',w:'#dccbbd',T:'#8d5a35',t:'#60371f',S:'#b9c4cf',d:'#76808f',C:'#7fd0de',c:'#3f93b5',M:'#d43a35',m:'#96222c',K:'#4a4560'};
+const ART={
+coin:['...oooo...','..oYYYYo..','.oYWYYYyo.','oYWYyyYYyo','oYYYyYYYyo','oYYYyYYYyo','oYYYyyYYyo','.oYYYYYyo.','..oyyyyo..','...oooo...'],
+hoe:['.....oooo...','....oSSSSo..','....oSddTTo.','....oSooTTo.','.....o.oTo..','......oTo...','.....oTo....','....oTo.....','...oTo......','..oTo.......','.oto........','.oo.........'],
+can:['............','...oooo.....','..oc..co....','..o....o..oo','.oooooooooCo','.oCCCCCooCo.','.oCWCCCcCo..','.oCCCCCco...','.oCCCCCco...','.occcccco...','..oooooo....','............'],
+seeds:['..oooooooo..','..oWwWwWwo..','...oWWWwo...','..oWWWWWwo..','.oWWWGGWWwo.','.oWWGGWWWwo.','.oWGWGGGWwo.','.oWWWGGWWwo.','.oWWWGWWWwo.','.oWWWWWWwwo.','..owwwwwwo..','...oooooo...'],
+build:['..ooooooo...','.oSSSSSSSoo.','.oSSSSSSSdo.','.oddddddddo.','..oooTToooo.','....oTTo....','....oTto....','....oTTo....','....oTto....','....oTTo....','....otto....','.....oo.....'],
+shovel:['.........oo.','........oTTo','.........oTo','.......ooTo.','......oTo...','.ooooooTo...','.oSSSSTo....','.oSSSSdo....','.oSSSSdo....','.oSSSddo....','..oddoo.....','...oo.......'],
+basket:['....oooo....','...oTooTo...','..oTo..oTo..','..oToMMoTo..','.oGoMMMMOOo.','oooooooooooo','oTtTtTtTtTto','oTTtTTtTTtTo','.oTtTtTtTto.','.oTTtTTtTTo.','..oooooooo..','............'],
+radish:['...GG.GG....','..GGGGGG....','...gGGg.....','....gg......','...oRRo.....','..oRRRRo....','.oRWRRRro...','.oRRRRRro...','..oRRRro....','...oWWo.....','....oWo.....','.....o......'],
+carrot:['....G.GG....','...GGGG.G...','....gGGG....','.....gg.....','....oOOo....','...oOOOOo...','...oOOqOo...','...oqOOOo...','....oOOo....','....oOqo....','.....oo.....','............'],
+wheat:['....Y..Y....','...YYyYY.Y..','...yYYYyYY..','....yYyYy...','...YYyYYYy..','...yYYyYy...','....yyyy....','....RRRR....','....yYyy....','...yYyYyy...','...y.yy.y...','............'],
+tomato:['............','....g.g.....','..oogGgoo...','.oMMgGgMMo..','oMWMMgMMMmo.','oMWMMMMMMmo.','oMMMMMMMMmo.','oMMMMMMMMmo.','.oMMMMMmmo..','..ommmmmo...','...ooooo....','............'],
+corn:['.....oo.....','....oYYo....','...oYyYyo...','...oYYYYo...','.G.oYyYyo.G.','.GGoYYYYoGG.','.gGGYyYyGGg.','..gGGYYGGg..','...gGGGGg...','....gGGg....','.....gg.....','............'],
+pumpkin:['......gg....','.....gg.....','..oooggooo..','.oOOqOOqOOo.','oOWOqOOqOOqo','oOOqOOOOqOqo','oOOqOOOOqOqo','oOOqOOOOqOqo','oOOOqOOqOOqo','.oqOqOOqOqo.','..oooooooo..','............'],
+apple:['.....t......','....t.GG....','..oootGooo..','.oMMMtMMMMo.','.oMWMMMMMmo.','.oMWMMMMMmo.','.oMMMMMMMmo.','.oMMMMMMMmo.','..oMMMMmmo..','...ommmmo...','....oooo....','............'],
+egg:['............','....oooo....','...oWWWWo...','..oWWWWWWo..','..oWWWWWwo..','.oWWWWWWwwo.','.oWWWWWWwwo.','.oWWWWWWwwo.','.oWWWWWwwwo.','..owwwwwwo..','...oooooo...','............'],
+channel:['tttttttttttt','tTTTTTTTTTTt','tooooooooooo','cccccccccccc','CCcccCCCcccc','cccccccccccc','ccCCCccccCCc','cccccccccccc','CCccccCCcccc','tttttttttttt','tTTTTTTTTTTt','............'],
+bridge:['............','oo........oo','oTooooooooTo','oToTToTToTTo','.oTToTToTTo.','.oTToTToTTo.','.oTToTToTTo.','.oTToTToTTo.','oToTToTToTTo','oTooooooooTo','oo........oo','............'],
+grass:['GGGGGGGGGGGG','GlGGGGGlGGGG','GGgGGGGGGgGG','GGGGlGGGGGGG','GgGGGGGGlGGG','GGGGGgGGGGGG','GlGGGGGGGGgG','GGGGGGlGGGGG','GGgGGGGGGGlG','GGGGGgGGGGGG','gggggggggggg','tttttttttttt'],
+path:['............','..oooo.oooo.','.oSSSdoSSSdo','.oSSSdoSSddo','..oddoo.ooo.','.ooooooooo..','oSSSooSSSSo.','oSSSSoSSSddo','oSSddooddddo','.oooo..oooo.','............','............'],
+fence:['............','.oo......oo.','oTTo....oTTo','oTtoooooOTto','oTTTTTTTTTto','oTtttttttTto','oTtoooooOTto','oTTTTTTTTTto','oTtttttttTto','oTtoooooOTto','oTto....oTto','.oo......oo.'],
+tree:['....oooo....','..ooGGGGoo..','.oGGlGGGGGo.','.oGMGGGGGgo.','oGGGGGGMGGgo','oGlGGGGGGGgo','oGGGMGGGGggo','.oggGGGgggo.','..ooottooo..','....oTto....','....oTto....','....oooo....'],
+coop:['.....oo.....','...ooRRoo...','..oRRRRRRo..','.oRRRRRRRRo.','oooooooooooo','.oWWWWWWWwo.','.oWWooooWwo.','.oWWokkoWwo.','.oWWokkoWwo.','.oWWokkoWwo.','.oooooooooo.','............'],
+house:['..oo........','.oSSoooooo..','.oSSBBBBBBo.','.oBBBBBBBBBo','oBBBBBBBBBBo','oooooooooooo','.oWWWWWWWwo.','.oWCCWoooWo.','.oWCCWoTtWo.','.oWWWWoTtWo.','.oooooooooo.','............'],
+cart:['............','....MM.oo...','..MMMMMMoo..','oooooooooooo','oTTTTTTTTTTo','ottttttttttoT','oTTTTTTTTTToT','.oooooooooo..','..oTTo.oTTo..','..oTTo.oTTo..','...oo...oo...','.............'],
+store:['.....oo.....','...ooyyoo...','.ooyyyyyyoo.','oyyyyyyyyyyo','oooooooooooo','.oTTTTTTTTo.','.oTooooooTo.','.oTottttoTo.','.oTotTTtoTo.','.oTottttoTo.','.oooooooooo.','............'],
+fert:['............','...oooooo...','...owwwwo...','....oWWo....','..ooWWWWoo..','.oWWWWWWWwo.','.oWWGGlWWwo.','.oWGGlGGWwo.','.oWWGGGWWwo.','.oWWWGWWwwo.','.owwwwwwwwo.','..oooooooo..'],
+hand:['....oo.oo...','...osoosoo..','...ososososo','.o.osososoo.','osoosssssso.','ossosssssso.','.osssssssso.','..osssssso..','...ossssso..','...oooooo...','...oRRRRo...','...oooooo...'],
+land:['............','..ooooooo...','.oWWWWWWwo..','.oWMMWMWwo..','.oWWWWWWwo..','..oootooo...','....oTo.....','....oTo.....','GG..oTo..GG.','sTTTTTTTTTTs','tTTsTTTTsTTt','tttttttttttt'],
+scare:['....oooo....','...oYYYYo...','.oooyyyyooo.','...oWWWWo...','...oWoWoo...','ooooWWWWoooo','oRRRRRRRRRRo','oooRBRRBRooo','..oRRRRRRo..','...oRooRo...','.....TT.....','.....tt.....'],
+crow:['...ooo....','..oKKKo...','..oKWKoYY.','..oKKKKo..','.oKKKKKo..','oKKKKKKo..','oKKKKKo...','.oo.Y.Y...'],
+crow1:['.oo........','.oKKo......','..oKKo.....','oooKKKooo..','oKKKKKWKoYY','.oooKKKoo..','....ooo....'],
+crow2:['...........','...........','oooo...ooo.','oKKKoooKKo.','.ooKKKKWKoY','...oKKKoo..','..oKKoo....','..ooo......'],
+hen:['....MM..','...oWWo.','...oWoOO','oo.oWWM.','oWoWWWo.','oWWWWwo.','.owwwo..','..O.O...']};
+const JAR=['............','...oooooo...','...oSSSSo...','..oooooooo..','..o111112o..','.oWWWWWWWWo.','.oWWW11WWWo.','.oWWW11WWWo.','.oWWWWWWWWo.','.o11111122o.','.oooooooooo.','............'];
+const jar=(a,b)=>JAR.map(l=>l.replace(/1/g,a).replace(/2/g,b));
+Object.assign(ART,{sauce:jar('M','m'),pickles:jar('R','r'),jam:jar('q','t'),mayo:jar('Y','y'),
+juice:['.......RR...','......RR....','.....RR.....','.oooooRoooo.','.oWWWWRWWWo.','.oOOOOROOqo.','.oOWOOROOqo.','..oOOOROqo..','..oOWOOOqo..','..oOOOOOqo..','...ooooooo..','............'],
+bread:['............','..ooooooo...','.oYYYYYYYoo.','oYyYYyYYyYyo','oYYyYYyYYyyo','oYYYYYYYYyyo','.oyYYYYYYyo.','.oyYYYYYYyo.','.oyYYYYYyyo.','.oyyyyyyyyo.','..oooooooo..','............'],
+popcorn:['...oo.oo....','..oWWoWWoo..','.oWYWWWYWWo.','.oWWWYWWWWo.','.oWYWWWWYWo.','.oooooooooo.','.oRWWRRWWRo.','.oRWWRRWWRo.','..oRWRRWRo..','..oRWRRWRo..','..oooooooo..','............'],
+pie:['............','............','....oooo....','..ooYYYYoo..','.oYYOOOOYYo.','oYOOWWOOOOYo','oYOWWWWOOOYo','oyYOOOOOOYyo','.oyyYYYYyyo.','.oSSSSSSSSo.','..oooooooo..','............'],
+factory:['.oo.........','.oSo..oo..oo','.oSo.oRo.oRo','.oSooRRooRRo','.oSoRRRoRRRo','oooooooooooo','oRRRRRRRRRRo','oRCCRCCRkkRo','oRCCRCCRkkRo','orRRRRRrkkro','oooooooooooo','............']});
+const HAT=['...oooooo...','..oYYYYYYo..','..oYYYYYYo..','oorrrrrrrroo','oYYYYyyYYYYo'];
+const LEGS=[['...obbbbo...','...oboobo...','...okooko...'],['...obbbbo...','...okoobo...','....o.oko...'],['...obbbbo...','...obooko...','...oko.o....']];
+const BODY={
+ down:['.oohsssshoo.','..ohossoho..','..osssssso..','...osssso...','..oRBRRBRo..','.oRRBBBBRRo.','.osoBBBBoso.'],
+ up:['.oohhhhhhoo.','..ohhhhhho..','..ohhhhhho..','...osssso...','..oRBRRBRo..','.oRRBBBBRRo.','.osoBBBBoso.'],
+ side:['.oohhssssoo.','..ohhssoso..','..ohssssso..','...osssso...','...oRBRRo...','...oRRBBo...','...ossBBo...']};
+const art=rows=>{const c=mk(Math.max(...rows.map(r=>r.length)),rows.length),g=c.getContext('2d');
+  rows.forEach((r,y)=>[...r].forEach((ch,x)=>{const p=PAL[ch];if(p){g.fillStyle=p;g.fillRect(x,y,1,1)}}));return c};
+const SPR=Object.fromEntries(Object.entries(ART).map(([k,v])=>[k,art(v)]));
+const MAN={};for(const d in BODY)MAN[d]=LEGS.map(l=>art([...HAT,...BODY[d],...l]));
+const icon=(c,k)=>{const s=SPR[k];c.width=c.height=12;c.getContext('2d').drawImage(s,(12-s.width)>>1,(12-s.height)>>1)};
+const icons=root=>root.querySelectorAll('canvas[data-i]').forEach(c=>icon(c,c.dataset.i));
+
+// Land comes in 10 fields, 13 by 8 tiles: five rows, west and east of the river. The middle row is yours.
+const FW=13, FH=8, PRICES=[40,80,140,220,320,450,600,800];
+const FIELDS=['Far north','North','Home','South','Far south'].flatMap(n=>[n+', west bank',n+', east bank']);
+const fieldOf=(x,y)=>(y/FH|0)*2+(x/FW|0), mine=(x,y)=>S.land[fieldOf(x,y)];
+const landPrice=()=>PRICES[S.land.filter(Boolean).length-2];
+const forSale=()=>FIELDS.map((_,i)=>i).filter(i=>!S.land[i]&&(S.land[i^1]||S.land[i-2]||S.land[i+2]));
+
+/* ---------- State ---------- */
+// ground: s soil, t tilled, g grass, p path, c channel, r river
+const riverAt=(x,y)=>Math.abs(x+.5-(13+1.7*Math.sin(y*.36)+.7*Math.sin(y*.17+1)))<1.75;
+const I=(x,y)=>y*W+x, inMap=(x,y)=>x>=0&&y>=0&&x<W&&y<H;
+let S, seen={};
+function fresh(){
+  const g=[];for(let y=0;y<H;y++)for(let x=0;x<W;x++)g.push(riverAt(x,y)?'r':'s');
+  let px=0;const py=20;while(g[I(px,py)]!=='r')px++;
+  return{v:1,at:0,day:1,t:.3,coins:0,land:FIELDS.map((_,i)=>i===4||i===5),seeds:{tomato:3},fert:0,hands:{},cart:null,pull:false,store:{},earned:0,can:CAN,rain:0,hot:'tomato',goal:0,
+    stats:{till:0,plant:0,water:0,harvest:0,fert:0,stored:0,land:0,sold:0,channel:0,cross:0,grass:0,tree:0,coop:0,house:0,crows:0,bugs:0,silt:0,winters:0,factory:0,made:0},winterAt:10,flood:0,lastFlood:0,rich:Array(N).fill(0),crowIn:70,bugIn:100,
+    px:(px-3)*T+8,py:py*T+10,g,o:Array(N).fill(null),w:Array(N).fill(0),mute:false};
+}
+const pack=()=>JSON.parse(JSON.stringify({...S,at:Date.now(),g:S.g.join(''),w:S.w.map((v,i)=>v>0?[i,Math.round(v)]:0).filter(Boolean),rich:S.rich.map((v,i)=>v?[i,v]:0).filter(Boolean),o:S.o.map((v,i)=>v?[i,v]:0).filter(Boolean)}));
+function unpack(d){
+  const f=fresh();if(!d||d.v!==1||typeof d.g!=='string'||d.g.length!==N)return f;
+  const w=f.w,o=f.o,rich=f.rich;(d.rich||[]).forEach(([i,v])=>rich[i]=v);(d.w||[]).forEach(([i,v])=>w[i]=v);(d.o||[]).forEach(([i,v])=>o[i]={...v});
+  if(!d.winterAt)f.winterAt=Math.max(10,d.day+NOTICE+1); // farms from before winter existed get the full warning
+  return{...f,...d,g:[...d.g],w,o,rich,stats:{...f.stats,...d.stats},seeds:{...d.seeds},hands:{...d.hands},store:{...d.store},cart:d.cart?{...d.cart,load:{...d.cart.load}}:null};
+}
+
+/* ---------- Terrain, painted once per change ---------- */
+const land=mk(W*T,H*T),lg=land.getContext('2d');
+const hash=(x,y)=>{let n=Math.imul(x|0,374761393)+Math.imul(y|0,668265263);n=Math.imul(n^n>>>13,1274126177);return((n^n>>>16)>>>0)/4294967296};
+const noise=(x,y)=>{const a=Math.floor(x),b=Math.floor(y),u=x-a,v=y-b,f=t=>t*t*(3-2*t),p=hash(a,b),q=hash(a+1,b),r=hash(a,b+1),s=hash(a+1,b+1);return p+(q-p)*f(u)+(r-p)*f(v)+(p-q-r+s)*f(u)*f(v)};
+const BAY=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const C=Object.fromEntries(Object.entries({s0:'#8f5535',s1:'#a3643e',s2:'#b57549',s3:'#c78a5a',bank:'#5b3226',wall:'#3d2220',lip:'#d39c68',
+  w0:'#2c6d98',w1:'#3b86ad',w2:'#4f9fbe',foam:'#a9e2e4',g0:'#3f8a3f',g1:'#58a544',g2:'#7cc04f',ge:'#2f6a37',
+  t0:'#53302a',t1:'#6d4031',t2:'#83503a',u0:'#331e24',u1:'#46292a',u2:'#5a3834'}).map(([k,v])=>[k,rgb(v)]));
+const isW=(x,y)=>{x=Math.max(0,Math.min(W-1,x));y=Math.max(0,Math.min(H-1,y));const k=S.g[I(x,y)];return k==='r'||k==='c'};
+const isG=(x,y)=>inMap(x,y)&&S.g[I(x,y)]==='g';
+const field=(fn,x,y)=>{const a=(x+.5)/T-.5,b=(y+.5)/T-.5,i=Math.floor(a),j=Math.floor(b),u=a-i,v=b-j;
+  return(fn(i,j)*(1-u)+fn(i+1,j)*u)*(1-v)+(fn(i,j+1)*(1-u)+fn(i+1,j+1)*u)*v};
+const moist=(x,y)=>{for(let j=-1;j<2;j++)for(let i=-1;i<2;i++)if(inMap(x+i,y+j)&&isW(x+i,y+j))return true;return false};
+// How far each tile is from the river itself (channels don't flood)
+const BANK=Array.from({length:N},(_,i)=>{const x=i%W,y=i/W|0;for(let d=0;d<=REACH;d++)for(let b=-d;b<=d;b++)for(let a=-d;a<=d;a++)if(inMap(x+a,y+b)&&riverAt(x+a,y+b))return d;return 99});
+const floods=(x,y)=>inMap(x,y)&&BANK[I(x,y)]>0&&BANK[I(x,y)]<=REACH, under=(x,y)=>S.flood===2&&floods(x,y);
+const wetAt=(x,y)=>S.w[I(x,y)]>0||moist(x,y);
+function paint(tx0,ty0,tx1,ty1){
+  tx0=Math.max(0,tx0);ty0=Math.max(0,ty0);tx1=Math.min(W-1,tx1);ty1=Math.min(H-1,ty1);
+  const X=tx0*T,Y=ty0*T,w=(tx1-tx0+1)*T,h=(ty1-ty0+1)*T,im=lg.createImageData(w,h),D=im.data,cold=winter();
+  const wf=(x,y)=>field(isW,x,y)+(noise(x/5,y/5)-.5)*.16;
+  for(let py=0;py<h;py++)for(let px=0;px<w;px++){
+    const x=X+px,y=Y+py,tx=x>>4,ty=y>>4,lx=x&15,ly=y&15,k=S.g[I(tx,ty)],dit=(BAY[(y&3)*4+(x&3)]/16-.5),r=hash(x,y);
+    const f=wf(x,y);let c;
+    if(f>.5){
+      const up=wf(x,y-1)<=.5,up3=!up&&wf(x,y-4)<=.5,n=noise(x/14,y/22)+dit*.25;
+      c=up||up3?C.wall:wf(x,y-5)<=.5?C.foam:f>.93&&n>.38?C.w0:f>.66+dit*.1?C.w1:C.w2;
+      if(!up&&!up3&&c!==C.foam&&(wf(x-1,y)<=.5||wf(x+1,y)<=.5||wf(x,y+1)<=.5))c=C.foam;
+    }else{
+      const n=noise(x/23,y/19)*.65+noise(x/7,y/7)*.35+dit*.16;
+      c=n<.36?C.s0:n<.58?C.s1:n<.74?C.s2:C.s3;
+      if(r>.988)c=C.s3;else if(r<.012)c=C.bank;
+      if(k==='t'){
+        const e=(dx,dy)=>!(inMap(tx+dx,ty+dy)&&S.g[I(tx+dx,ty+dy)]==='t'),wt=wetAt(tx,ty),q=wt?[C.u0,C.u1,C.u2]:[C.t0,C.t1,C.t2];
+        const L=e(-1,0)&&lx<1,Rr=e(1,0)&&lx>14,U=e(0,-1)&&ly<1,Dn=e(0,1)&&ly>14;
+        const corner=(e(-1,0)&&lx<3||e(1,0)&&lx>12)&&(e(0,-1)&&ly<2||e(0,1)&&ly>13);
+        if(!(L||Rr||U||Dn||corner)){const m=(ly+(hash(x>>2,ty)>.75?1:0))&3;c=m===0?q[2]:m===3?q[0]:q[1];if(r>.95)c=q[2]}
+        else if(Dn||corner)c=C.s3;
+      }else{
+        const gf=field(isG,x,y)+(noise(x/3+50,y/3)-.5)*.34;
+        if(gf>.5){const m=noise(x/9+9,y/9)+dit*.2;c=m<.36?C.g0:m<.72?C.g1:C.g2;if(r>.96)c=C.g2;
+          if(field(isG,x,y+2)+(noise(x/3+50,(y+2)/3)-.5)*.34<=.5)c=C.ge}
+        else if(f>.38)c=f>.45?C.bank:C.s0;
+      }
+      if(S.rich[I(tx,ty)]&&k!=='p'){if(r>.92)c=[122,132,70];else if(r<.1)c=[74,58,40]} // silt left by a flood
+      if(k==='p'){const row=ly>>2,off=(row&1)*4,sx=(x+off)&7,sy=ly&3,v=hash((x+off)>>3,y>>2);if(sx<7&&sy<3)c=sy===0?[205,205,206]:v>.6?[168,170,180]:[184,184,190];else c=C.bank}
+    }
+    if(cold&&f<=.5){const n=noise(x/17+70,y/15)*.7+noise(x/5,y/5+30)*.3+dit*.2,far=k==='t'?.74:k==='p'?.66:.3;
+      if(n>far)c=n>far+.22?[240,244,248]:n>far+.08?[222,230,240]:[196,208,224]}
+    const i=(py*w+px)*4;D[i]=c[0];D[i+1]=c[1];D[i+2]=c[2];D[i+3]=255;
+  }
+  lg.putImageData(im,X,Y);
+}
+// The flood is one sheet per tile of reach, so the water can creep outward
+const sheets=[];
+function sheetFor(d){return sheets[d]??=(()=>{const c=mk(W*T,H*T),g=c.getContext('2d'),im=g.createImageData(W*T,H*T),D=im.data,at=(x,y)=>BANK[I(Math.max(0,Math.min(W-1,x)),Math.max(0,Math.min(H-1,y)))]<=d;
+  const f=(x,y)=>field(at,x,y)+(noise(x/5+20,y/5)-.5)*.3;
+  for(let y=0;y<H*T;y++)for(let x=0;x<W*T;x++){const v=f(x,y);if(v<=.5)continue;const n=noise(x/11,y/8)+(BAY[(y&3)*4+(x&3)]/16-.5)*.25,q=v<.6?C.foam:n<.4?[84,112,122]:n<.72?[98,127,133]:[114,143,143],i=(y*W*T+x)*4;D[i]=q[0];D[i+1]=q[1];D[i+2]=q[2];D[i+3]=v<.6?235:215}
+  g.putImageData(im,0,0);return c})()}
+const paintAt=(x,y,r=2)=>paint(x-r,y-r,x+r,y+r);
+
+/* ---------- Drawing ---------- */
+const cv=$('view'),out=cv.getContext('2d');let cx=0,cy=0,vw=0,vh=0,zoom=3,intro=true;
+function resize(){const dp=devicePixelRatio||1,w=innerWidth,h=innerHeight;
+  zoom=Math.max(1,Math.round(Math.min(w,h)/(11.5*T)*dp))/dp;vw=Math.ceil(w/zoom);vh=Math.ceil(h/zoom);cv.width=vw;cv.height=vh;
+  cv.style.width=vw*zoom+'px';cv.style.height=vh*zoom+'px';out.imageSmoothingEnabled=false}
+const R=(x,y,w,h,c)=>{out.fillStyle=c;out.fillRect(Math.round(x),Math.round(y),w,h)};
+const shade=(x,y,w)=>{R(x-w/2,y-1,w,3,'#2b1a2455');R(x-w/2+1,y-2,w-2,5,'#2b1a2433')};
+const stageOf=o=>{const f=o.gr/CROPS[o.c].secs;return f>=1?3:f>=.55?2:f>=.2?1:0};
+function plant(o,x,y,now){
+  const s=stageOf(o),k=o.c,G=PAL.G,g=PAL.g,l=PAL.l,sw=calm?0:Math.round(Math.sin(now*1.6+x*.7+y)*.6);
+  if(s===0){[[4,5],[10,4],[7,9],[12,11],[3,12]].forEach(([a,b])=>R(x+a,y+b,1,1,PAL.W));return}
+  if(s===1){[[4,8],[11,11]].forEach(([a,b])=>{R(x+a,y+b-3,1,4,g);R(x+a-2+sw,y+b-4,2,1,l);R(x+a+1+sw,y+b-5,2,1,G);R(x+a-1+sw,y+b-3,1,1,G)});return}
+  const ripe=s===3,bob=ripe&&!calm?Math.round(Math.sin(now*3+x)*.5):0;
+  if(k==='wheat'){for(let i=0;i<5;i++){const a=x+2+i*3,h=ripe?13:9+i%2,c=ripe?PAL.y:G;R(a,y+14-h,1,h,c);if(ripe){R(a-1+sw,y-1-i%2,3,6,PAL.Y);R(a+sw,y-i%2,1,5,PAL.y)}else R(a+sw,y+3,1,3,l)}return}
+  if(k==='corn'){for(const a of[4,11]){R(x+a,y+(ripe?-6:2),1,ripe?20:12,g);[[-3,9],[1,6],[-3,3],[1,0]].forEach(([b,c],i)=>{if(ripe||i<2){R(x+a+b,y+c,3,1,G);R(x+a+b+(b<0?-1:2)+sw,y+c+1,1,2,l)}});if(ripe){R(x+a-1,y-8,3,2,PAL.y);R(x+a+1,y+1,3,6,PAL.Y);R(x+a+1,y+5,3,3,G)}}return}
+  if(k==='pumpkin'){R(x+2,y+11,12,1,g);R(x+3,y+9,4,3,G);R(x+10,y+8,4,3,G);R(x+4,y+9,1,1,l);if(ripe)out.drawImage(SPR.pumpkin,x+2,y+1+bob);else R(x+7,y+8,3,3,l);return}
+  if(k==='tomato'){R(x+7,y-3,1,17,PAL.T);R(x+4+sw,y-1,8,4,G);R(x+3,y+3,10,6,g);R(x+4,y+4,4,3,G);R(x+5,y+9,6,3,G);R(x+5+sw,y,2,1,l);if(ripe)[[3,3],[9,1],[10,7],[5,8]].forEach(([a,b])=>{R(x+a,y+b,3,3,PAL.M);R(x+a,y+b,1,1,PAL.W)});return}
+  // radish and carrot: tufts whose roots push up when ripe
+  for(const[a,b]of[[4,8],[11,12]]){const c=k==='radish'?PAL.R:PAL.O,d=k==='radish'?PAL.r:PAL.q;
+    if(ripe){R(x+a-2,y+b-2+bob,5,4,PAL.o);R(x+a-1,y+b-2+bob,3,3,c);R(x+a+1,y+b-1+bob,1,2,d)}
+    const t=y+b-3+bob;R(x+a,t-3,1,4,g);R(x+a-2+sw,t-3,2,2,G);R(x+a+1+sw,t-4,2,3,G);R(x+a-1+sw,t-5,2,2,l)}
+}
+function tree(o,x,y){const f=Math.min(1,o.age/60);shade(x+8,y+14,f<1?8:14);
+  if(f<.5){R(x+7,y+6,2,8,PAL.T);R(x+4,y+3,4,3,PAL.G);R(x+8,y+1,4,4,PAL.l);return}
+  const c=f<1?0:4;R(x+6,y-2,4,16,PAL.t);R(x+7,y-2,2,16,PAL.T);
+  const X=x-c,Y=y-13-c,w=16+2*c;R(X+2,Y,w-4,18,PAL.o);R(X,Y+3,w,12,PAL.o);R(X+3,Y+1,w-6,16,PAL.g);R(X+1,Y+4,w-2,10,PAL.g);R(X+3,Y+2,w-8,9,PAL.G);R(X+2,Y+5,w-8,5,PAL.G);
+  [[4,3,4,2],[9,5,3,1],[3,8,3,1],[12,3,2,2]].forEach(([a,b,p,q])=>R(X+a,Y+b,p,q,winter()?PAL.W:PAL.l));if(winter()){R(X+4,Y,w-8,2,PAL.W);R(X+2,Y+2,5,2,PAL.W);R(X+w-7,Y+2,4,1,PAL.W)}
+  [[5,6],[13,9],[8,12]].slice(0,o.n).forEach(([a,b])=>{R(X+a,Y+b,4,4,PAL.m);R(X+a,Y+b,3,3,PAL.M);R(X+a+1,Y+b,1,1,PAL.W)})}
+function fence(tx,ty,x,y){const has=(a,b)=>inMap(a,b)&&S.o[I(a,b)]?.k==='fence';
+  if(has(tx,ty+1)){R(x+6,y+8,4,14,PAL.o);R(x+7,y+8,2,14,PAL.T)}
+  for(const[d,a]of[[1,8],[-1,0]])if(has(tx+d,ty))for(const b of[2,7]){R(x+a,y+b,8,4,PAL.o);R(x+a,y+b+1,8,2,PAL.T)}
+  R(x+5,y-2,6,16,PAL.o);R(x+6,y-1,4,14,PAL.T);R(x+9,y,1,13,PAL.t);R(x+6,y-1,3,1,PAL.y)}
+function insects(x,y,now){for(let i=0;i<3;i++){const a=now*(calm?0:2.2)+i*2.1+x,X=Math.round(x+[3,9,6][i]+Math.sin(a)*2),Y=Math.round(y+[9,5,1][i]+Math.cos(a*.7)),w=Math.sin(a*3)>0?1:0;
+  R(X-1,Y-1,7,4,PAL.o);R(X,Y,5,2,'#c9a2f5');R(X+1+w,Y,1,2,'#8a5bc4');R(X+4,Y,1,1,PAL.W)}}
+function scarecrow(x,y){shade(x+8,y+14,10);R(x+6,y+1,4,14,PAL.o);R(x+7,y+1,2,13,PAL.T);out.drawImage(SPR.scare,0,0,12,10,x+2,y-7,12,10);R(x+4,y+3,2,2,PAL.Y);R(x+10,y+3,2,2,PAL.Y)}
+function coop(o,x,y){shade(x+16,y+29,30);R(x+2,y+8,28,21,PAL.o);R(x+3,y+9,26,19,PAL.W);for(let i=0;i<4;i++)R(x+3,y+13+i*4,26,1,PAL.w);
+  R(x+11,y+15,10,14,PAL.o);R(x+12,y+16,8,12,PAL.k);for(let i=0;i<8;i++){R(x-1+i,y+9-i*2,34-2*i,3,PAL.o);R(x+i,y+9-i*2,32-2*i,2,winter()&&i>4?PAL.W:i&1?PAL.r:PAL.R)}
+  for(let i=0;i<o.n;i++){const a=x+[3,24,8][i];R(a,y+25,5,5,PAL.o);R(a+1,y+24,3,1,PAL.o);R(a+1,y+25,3,4,PAL.W)}}
+const running=o=>o.cond>0&&(o.busy||o.make&&(S.store[o.make]||0)>=BATCH);
+function factory(o,x,y,now){shade(x+24,y+29,46);const on=running(o),snow=winter();
+  R(x+4,y-20,8,26,PAL.o);R(x+5,y-19,6,25,PAL.S);R(x+9,y-19,2,25,PAL.d);R(x+3,y-20,10,3,PAL.o);
+  for(let i=0;i<2;i++)for(let k=0;k<10;k++){const a=x+15+i*16;R(a+k,y+5-k,16-k,1,PAL.o);R(a+k+1,y+6-k,14-k,1,snow&&k>6?PAL.W:PAL.r)}
+  R(x+1,y+5,46,24,PAL.o);R(x+2,y+6,44,22,'#b5563f');for(let j=0;j<5;j++)for(let i=0;i<6;i++)R(x+3+i*8-(j&1)*3+(j&1?3:0),y+8+j*4,5,1,'#8e3d30');
+  for(const a of[5,17]){R(x+a,y+11,9,8,PAL.o);R(x+a+1,y+12,7,6,on?PAL.Y:'#59708c');R(x+a+4,y+12,1,6,PAL.o)}
+  R(x+31,y+12,12,17,PAL.o);R(x+32,y+13,10,15,PAL.d);for(let j=0;j<4;j++)R(x+32,y+15+j*4,10,1,'#5b6472');
+  const c=o.cond<=0?PAL.M:o.cond<50?PAL.O:PAL.l;R(x+35,y+6,5,5,PAL.o);R(x+36,y+7,3,3,o.cond<50&&Math.sin(now*7)<0&&!calm?PAL.o:c);
+  if(on)for(let i=0;i<4;i++){const p=((calm?.3:now*.35)+i/4)%1;out.globalAlpha=.75*(1-p);const w=3+Math.round(p*6);R(x+8-w/2+Math.sin(p*5+i)*3+p*7,y-22-p*24,w,w,o.cond<50?'#4b4453':'#dfe3ea');out.globalAlpha=1}}
+function house(x,y,lit){shade(x+24,y+29,46);R(x+2,y+2,44,27,PAL.o);R(x+3,y+3,42,25,PAL.W);R(x+3,y+24,42,4,PAL.S);for(let i=0;i<4;i++)R(x+3,y+9+i*4,42,1,PAL.w);
+  R(x+20,y+12,10,17,PAL.o);R(x+21,y+13,8,15,PAL.T);R(x+24,y+13,1,15,PAL.t);R(x+27,y+20,1,2,PAL.Y);
+  for(const a of[7,34]){R(x+a,y+12,9,9,PAL.o);R(x+a+1,y+13,7,7,lit?PAL.Y:PAL.C);R(x+a+4,y+13,1,7,PAL.o);R(x+a+1,y+16,7,1,PAL.o);R(x+a-1,y+21,11,2,PAL.R)}
+  R(x+35,y-19,7,12,PAL.o);R(x+36,y-18,5,11,PAL.S);for(let i=0;i<11;i++){R(x-2+i,y+4-i*2,52-2*i,3,PAL.o);R(x-1+i,y+4-i*2,50-2*i,2,winter()&&i>6?PAL.W:i%3?PAL.B:PAL.b)}}
+function store(x,y){shade(x+16,y+29,30);R(x+1,y+2,30,27,PAL.o);R(x+2,y+3,28,25,PAL.T);for(let i=0;i<7;i++)R(x+5+i*4,y+3,1,25,PAL.t);
+  R(x+8,y+12,16,17,PAL.o);R(x+9,y+13,14,15,'#7a4a30');R(x+15,y+13,2,15,PAL.o);for(let i=0;i<6;i++){R(x+9+i,y+14+i*2,2,2,PAL.y);R(x+21-i,y+14+i*2,2,2,PAL.y)}
+  for(let i=0;i<7;i++){R(x-1+i,y+4-i*2,34-2*i,3,PAL.o);R(x+i,y+4-i*2,32-2*i,2,winter()&&i>3?PAL.W:i&1?PAL.y:PAL.Y)}}
+function cart(c){const x=Math.round(c.x),y=Math.round(c.y),d=c.left?-1:1,n=count(c.load),ks=Object.entries(c.load).flatMap(([k,v])=>Array(v).fill(k));
+  shade(x,y,16);if(S.pull){const a=Math.round(S.px),b=Math.round(S.py)-5;for(let i=1;i<7;i++)R(x+(a-x)*i/7,y-6+(b-y+6)*i/7,2,2,PAL.t)}else R(d>0?x+8:x-12,y-5,4,2,PAL.T);
+  ks.slice(0,Math.ceil(n/4)).forEach((k,i)=>out.drawImage(SPR[k],x-10+(i%3)*5-(i>2?-2:0),y-17-(i>2?4:0)));
+  R(x-9,y-9,18,8,PAL.o);R(x-8,y-8,16,6,PAL.T);R(x-8,y-6,16,1,PAL.t);R(x-8,y-3,16,1,PAL.t);
+  for(const a of[-5,5]){R(x+a-3,y-4,6,6,PAL.o);R(x+a-2,y-3,4,4,PAL.y);const q=Math.floor((c.roll||0)/4)&1;if(q)R(x+a-2,y-1,4,1,PAL.t);else R(x+a,y-3,1,4,PAL.t)}}
+const FONT={0:[7,5,5,5,7],1:[2,6,2,2,7],2:[7,1,7,4,7],3:[7,1,7,1,7],4:[5,5,7,1,1],5:[7,4,7,1,7],6:[7,4,7,5,7],7:[7,1,1,2,2],8:[7,5,7,5,7],9:[7,5,7,1,7],'+':[0,2,7,2,0],'-':[0,0,7,0,0]};
+function num(s,x,y,c){x-=s.length*2;for(const[o,k]of[[1,PAL.o],[0,c]])[...s].forEach((ch,i)=>FONT[ch].forEach((b,r)=>{for(let j=0;j<3;j++)if(b>>(2-j)&1)R(x+i*4+j+o,y+r+o,1,1,k)}))}
+let bits=[],hens=[],me={dir:'down',flip:false,step:0,moving:false,act:0,tool:null},shown=0;
+const burst=(x,y,cols,n=8)=>{for(let i=0;i<n;i++)bits.push({x,y,vx:(Math.random()-.5)*50,vy:-20-Math.random()*45,life:.5+Math.random()*.2,c:cols[i%cols.length]})};
+const fly=(x,y,s,c,ic)=>bits.push({x,y,vx:0,vy:-16,life:1.1,s,c,ic,g:0});
+const winter=()=>S.day>=S.winterAt&&S.day<S.winterAt+COLD;
+const rainy=()=>S.rain&&S.t>.3&&S.t<.75;
+function night(){const t=S.t;return t<.2?1:t<.28?(.28-t)/.08:t<.76?0:t<.88?(t-.76)/.12:1}
+function draw(now){
+  const fx=intro?W*T/2+Math.sin(now*.2)*6*!calm:S.px,fy=intro?H*T/2:S.py;
+  cx=vw>=W*T?(W*T-vw)/2:Math.max(0,Math.min(W*T-vw,fx-vw/2));
+  // leave slack at the edges so the bars never cover the last rows
+  cy=vh>=H*T+90?(H*T-vh)/2:Math.max(-34,Math.min(H*T-vh+90,fy-vh/2+22));
+  cx=Math.round(cx);cy=Math.round(cy);
+  R(0,0,vw,vh,'#6b3f2b');out.save();out.translate(-cx,-cy);out.drawImage(land,0,0);
+  const x0=Math.max(0,(cx>>4)-3),x1=Math.min(W-1,(cx+vw>>4)+2),y0=Math.max(0,(cy>>4)-2),y1=Math.min(H-1,(cy+vh>>4)+3);
+  const list=[];
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const i=I(x,y),k=S.g[i],o=S.o[i],X=x*T,Y=y*T;
+    if((k==='r'||k==='c')&&o?.k!=='bridge'){ // drifting glints, drawn only well inside the water
+      for(let n=0;n<2;n++){const p=((calm?0:now*(k==='r'?.32:.18))+hash(x*3+n,y))%1,gx=X+3+Math.floor(hash(x,y*5+n)*7),gy=Y+Math.floor(p*16);
+        if(p>.12&&p<.9&&isW(x,Math.min(H-1,gy+5>>4))&&isW(x,Math.max(0,gy-6>>4)))R(gx,gy,n?2:4,1,n?'#7cc3d6':'#c6eef0')}}
+    if(!o)continue;
+    if(o.k==='bridge'){const e=(a,b)=>inMap(a,b)&&S.o[I(a,b)]?.k==='bridge',ns=!e(x-1,y)&&!e(x+1,y)&&(e(x,y-1)||e(x,y+1)||(isW(x-1,y)&&isW(x+1,y)));
+      R(X,Y+13,16,3,'#1d3c5c88');R(X,Y,16,14,PAL.o);
+      if(ns)for(let j=0;j<4;j++){R(X+1,Y+j*4,14,3,PAL.T);R(X+1,Y+j*4,14,1,'#b07a48')}else{for(let j=0;j<4;j++){R(X+j*4,Y+1,3,12,PAL.T);R(X+j*4,Y+1,1,12,'#b07a48')}R(X,Y,16,2,PAL.t);R(X,Y+12,16,2,PAL.t)}}
+    else if(o.k==='crop')list.push([Y+(stageOf(o)>1?12:0),()=>{plant(o,X,Y,now);if(o.bug)insects(X,Y,now)}]);
+    else if(o.k==='scare')list.push([Y+13,()=>scarecrow(X,Y)]);
+    else if(o.k==='tree')list.push([Y+14,()=>tree(o,X,Y)]);
+    else if(o.k==='fence')list.push([Y+13,()=>fence(x,y,X,Y)]);
+    else if(o.k==='coop')list.push([Y+29,()=>coop(o,X,Y)]);
+    else if(o.k==='factory')list.push([Y+29,()=>factory(o,X,Y,now)]);
+    else if(o.k==='store')list.push([Y+29,()=>store(X,Y)]);
+    else if(o.k==='house')list.push([Y+29,()=>house(X,Y,night()>.3)]);
+  }
+  if(!intro){if(building){const[a,b]=site(sel),d=BUILDS[sel],ok=canBuild(sel,a,b)&&!built(sel)&&S.coins>=d.cost;R(a*T,b*T,(d.w||1)*T,(d.h||1)*T,ok?'#a4d65e88':'#e2496f77');
+      if(sel==='factory')S.o.forEach((o,i)=>{if(o?.k==='store')R((i%W-1)*T,((i/W|0)-1)*T,4*T,4*T,'#ffcf4d33')});
+      if(sel==='scare')R((a-SCARE)*T,(b-SCARE)*T,(SCARE*2+1)*T,(SCARE*2+1)*T,'#fff6e422');
+      if(sel==='channel'||sel==='bridge')for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(canBuild(sel,x,y))R(x*T+7,y*T+7,2,2,'#ffcf4d')}
+    else{const[a,b]=front();if(inMap(a,b))mark(a,b,'#fff6e4cc')}}
+  for(let i=0;i<10;i++){if(S.land[i])continue;const a=(i&1)*FW*T,b=(i>>1)*FH*T;R(a,b,FW*T,FH*T,'#2a1b2e66');
+    // stakes and rope where a field for sale meets land you own
+    const rope=(x,y,dx,dy,n)=>{for(let k=0;k<n*T;k+=2)R(x+dx*k,y+dy*k-6+(dx?Math.round(Math.sin(k%32/32*Math.PI)*3):0),dx?2:1,dy?2:1,PAL.w);for(let k=0;k<=n;k+=2){R(x+dx*k*T-1,y+dy*k*T-9,4,11,PAL.o);R(x+dx*k*T,y+dy*k*T-8,2,9,PAL.T)}};
+    if(S.land[i+2])rope(a,b+FH*T,1,0,FW);if(S.land[i-2])rope(a,b+2,1,0,FW);if(S.land[i^1])rope(FW*T,b,0,1,FH);
+    if(forSale().includes(i))out.drawImage(SPR.land,a+(i&1?FW*T-60:46),b+(i>>1<2?FH*T-34:30))}
+  if(S.cart)list.push([S.cart.y,()=>cart(S.cart)]);
+  if(!intro)list.push([S.py+1,()=>man(now)]);
+  for(const h of hens)list.push([h.y,()=>{shade(h.x,h.y,7);const b=h.go&&!calm&&Math.sin(now*18)>0?1:0;out.save();out.translate(Math.round(h.x),Math.round(h.y)-8-b);if(h.left)out.scale(-1,1);out.drawImage(SPR.hen,-4,0);out.restore()}]);
+  for(const c of crows)list.push([c.mode==='eat'?c.y+6:9999,()=>{const f=c.mode==='eat',k=f?'crow':Math.sin(now*16+c.i)>0||calm?'crow1':'crow2',dip=f&&Math.sin(now*7+c.i)>.3?2:0;
+    if(!f)R(c.x-4,c.gy,8,2,'#2b1a2455');out.save();out.translate(Math.round(c.x),Math.round(c.y)-8+dip);if(c.left)out.scale(-1,1);out.drawImage(SPR[k],-5,0);out.restore()}]);
+  if(swell>0){for(let d=1;d<=REACH;d++){const a=Math.max(0,Math.min(1,swell*REACH-d+1));if(a){out.globalAlpha=a;out.drawImage(sheetFor(d),0,0);out.globalAlpha=1}}
+    if(swell>.6&&!calm)for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(BANK[I(x,y)]<=REACH){const p=(now*.5+hash(x,y))%1;if(p>.1&&p<.9)R(x*T+3+hash(x,y*3)*8,y*T+p*16,4,1,'#d7ddc4')}}
+  list.sort((a,b)=>a[0]-b[0]).forEach(e=>e[1]());
+  for(const b of bits)if(b.s||b.ic){if(b.ic)out.drawImage(SPR[b.ic],Math.round(b.x-6),Math.round(b.y-14));if(b.s)num(b.s,Math.round(b.x),Math.round(b.y),b.c)}else R(b.x,b.y,2,2,b.c);
+  out.restore();
+  if(winter()){if(!calm)for(let i=0;i<(rainy()?90:35);i++){const x=(hash(i,1)*vw*1.3+Math.sin(now*.8+i)*7-cx*.6+vw*9)%vw,y=(hash(i,2)*vh+now*(16+i%14)-cy*.6+vh*9)%vh;R(x,y,i%3?1:2,i%3?1:2,'#ffffffcc')}}
+  else if(rainy()){R(0,0,vw,vh,'#23355c33');if(!calm)for(let i=0;i<70;i++){const x=(hash(i,1)*vw*1.3-now*40+vw*9)%vw,y=(hash(i,2)*vh+now*(230+i))%vh;R(x,y,1,5,'#bfe6f088')}}
+  // point to trouble that is out of view
+  if(!intro){const top=100/zoom,low=vh-190/zoom,al=[];for(const c of crows)if(c.mode!=='out')al.push(['crow',c.tx,c.ty]);S.o.forEach((o,i)=>{if(o?.bug)al.push(['',i%W*T+8,(i/W|0)*T+8])});
+    const put=new Set();for(const[k,wx,wy]of al){const x=wx-cx,y=wy-cy;if(x>0&&x<vw&&y>top-10&&y<vh-20)continue;const X=Math.round(Math.max(11,Math.min(vw-11,x))),Y=Math.round(Math.max(top,Math.min(low,y))),q=k+(X/20|0)+','+(Y/20|0);if(put.has(q))continue;put.add(q);
+      R(X-9,Y-8,18,16,PAL.o);R(X-8,Y-7,16,14,Math.sin(now*6)>0||calm?PAL.R:PAL.r);if(k)out.drawImage(SPR.crow,X-5,Y-4);else{R(X-4,Y-2,8,4,PAL.o);R(X-3,Y-1,6,2,'#c9a2f5')}}}
+  const n=night();if(n>0){out.globalCompositeOperation='multiply';out.globalAlpha=n*.8;R(0,0,vw,vh,'#5a62a8');out.globalAlpha=1;
+    out.globalCompositeOperation='lighter';S.o.forEach((o,i)=>{if(o?.k==='house'){const x=(i%W)*T-cx,y=(i/W|0)*T-cy;out.globalAlpha=n*.13;for(const r of[30,20,11])for(const a of[11,38]){out.fillStyle='#ffb347';out.beginPath();out.arc(x+a,y+17,r,0,7);out.fill()}}});
+    out.globalAlpha=1;out.globalCompositeOperation='source-over'}
+}
+const mark=(x,y,c)=>{const X=x*T,Y=y*T;for(const[a,b,p,q]of[[0,0,4,1],[0,0,1,4],[12,0,4,1],[15,0,1,4],[0,15,4,1],[0,12,1,4],[12,15,4,1],[15,12,1,4]])R(X+a,Y+b,p,q,c)};
+function man(now){
+  const x=Math.round(S.px),y=Math.round(S.py),d=me.dir==='left'||me.dir==='right'?'side':me.dir,f=me.moving?1+(Math.floor(me.step/7)&1):0;
+  shade(x,y,10);out.save();out.translate(x,y-15+(f?-(Math.floor(me.step/3.5)&1):0));if(me.dir==='left')out.scale(-1,1);out.drawImage(MAN[d][f],-6,0);out.restore();
+  const h=Object.keys(S.hands)[0];if(h)out.drawImage(SPR[h],x-6,y-27);
+  if(me.act>0&&me.tool){const t=1-me.act/.3,s=SPR[me.tool],v={left:[-1,0],right:[1,0],up:[0,-.6],down:[0,.7]}[me.dir];
+    out.save();out.translate(Math.round(x+v[0]*9+(v[0]?0:6)),Math.round(y-8+v[1]*8-(1-t)*7+(t>.5?3:0)));if(me.dir!=='left')out.scale(-1,1);out.drawImage(s,-6,-6);out.restore()}
+}
+
+/* ---------- Sound ---------- */
+let ac;const beep=(f,d=.08,type='square',v=.035,to=f)=>{if(S.mute)return;try{ac??=new AudioContext();if(ac.state==='suspended')ac.resume().catch(()=>{});const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}catch{}};
+const SFX={caw:()=>{beep(520,.12,'sawtooth',.04,300);setTimeout(()=>beep(480,.16,'sawtooth',.04,260),160)},till:()=>beep(140,.1,'triangle',.14,60),plant:()=>beep(330,.07,'square',.03,440),water:()=>beep(900,.16,'sine',.05,400),get:()=>{beep(520,.06);setTimeout(()=>beep(780,.09),60)},coin:()=>{beep(880,.06);setTimeout(()=>beep(1320,.14),70)},build:()=>beep(200,.09,'square',.05,150),no:()=>beep(160,.12,'square',.03,110),goal:()=>[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.13),i*90))};
+
+/* ---------- Rules ---------- */
+let seed='tomato',sel='cart',building=false,dirty=false;
+const open=k=>S.earned>=CROPS[k].need;
+const solid=(x,y)=>{if(!inMap(x,y)||!mine(x,y))return true;const o=S.o[I(x,y)];if(o?.k==='bridge')return false;return isW(x,y)||!!o&&o.k!=='crop'};
+const root=(x,y)=>{const o=S.o[I(x,y)];return o?.k==='ref'?{x:o.x,y:o.y,o:S.o[I(o.x,o.y)]}:{x,y,o}};
+const feet=()=>[Math.floor(S.px/T),Math.floor((S.py-2)/T)];
+const WAY={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]};
+const front=()=>{const[x,y]=feet(),v=WAY[me.dir];return[x+v[0],y+v[1]]};
+const count=b=>Object.values(b).reduce((a,n)=>a+n,0);
+const pour=(from,to,max=1e9)=>{let n=0;for(const k in from)while(from[k]>0&&n<max){from[k]--;to[k]=(to[k]||0)+1;n++}for(const k in from)if(!from[k])delete from[k];return n};
+const gap=(x,y)=>Math.hypot(S.px-x,S.py-y);
+const cartNear=()=>S.cart&&gap(S.cart.x,S.cart.y)<26;
+const beside=k=>{const[x,y]=feet();for(let j=-1;j<2;j++)for(let i=-1;i<2;i++)if(inMap(x+i,y+j)){const r=root(x+i,y+j);if(r.o?.k===k)return r}return null};
+const built=b=>b==='cart'?!!S.cart:b==='store'||b==='factory'?S.o.some(o=>o?.k===b):false;
+// Does a w by h plot at x,y share an edge with the storage?
+const byStore=(x,y,w,h)=>S.o.some((o,i)=>{if(o?.k!=='store')return false;const a=i%W,b=i/W|0,dx=Math.max(a-(x+w),x-(a+2)),dy=Math.max(b-(y+h),y-(b+2));return dx===0&&dy<0||dy===0&&dx<0});
+// Buildings go on the side the farmer is facing
+function site(b){const[x,y]=front(),d=BUILDS[b],w=d.w||1,h=d.h||1;
+  return me.dir==='left'?[x-w+1,y-h+1]:me.dir==='right'?[x,y-h+1]:me.dir==='up'?[x-(w>>1),y-h+1]:[x-(w>>1),y]}
+function canBuild(b,x,y){
+  if(!inMap(x,y)||!mine(x,y))return false;const d=BUILDS[b],k=S.g[I(x,y)],o=S.o[I(x,y)];
+  if(b==='bridge')return isW(x,y)&&!o;
+  if(b==='cart')return!solid(x,y);
+  if(b==='channel')return !o&&'sgtp'.includes(k)&&[[1,0],[-1,0],[0,1],[0,-1]].some(([a,c])=>inMap(x+a,y+c)&&isW(x+a,y+c));
+  for(let j=0;j<(d.h||1);j++)for(let i=0;i<(d.w||1);i++){if(!inMap(x+i,y+j)||!mine(x+i,y+j))return false;const q=I(x+i,y+j);if(S.o[q]||!'sg'.includes(S.g[q]))return false;
+    if(d.w&&S.cart&&Math.floor(S.cart.x/T)===x+i&&Math.floor((S.cart.y-2)/T)===y+j)return false}
+  if(b==='factory'&&!byStore(x,y,d.w,d.h))return false;
+  return b==='grass'?k==='s':true;
+}
+/* Where an action would land: the tile in front, then underfoot, then (for tending) any tile within reach.
+   Returns {x,y,a} when it can be done, or {no:reason}. */
+function find(a){
+  const[fx,fy]=feet(),f=front(),spots=[f,[fx,fy]];
+  if(a!=='till'&&a!=='plant')for(let j=-1;j<2;j++)for(let i=-1;i<2;i++)if((i||j)&&!(fx+i===f[0]&&fy+j===f[1]))spots.push([fx+i,fy+j]);
+  let no=null;
+  if(a==='harvest')for(const[x,y]of spots)if(inMap(x,y)&&S.o[I(x,y)]?.bug)return{x,y,a:'bug'};
+  for(const[x,y]of spots){if(!inMap(x,y))continue;if(under(x,y)){if(a!=='water')no='Wait for the flood to go down.';continue}if(!mine(x,y)){if(x===f[0]&&y===f[1]&&a==='till')no='This field is for sale. Buy it at the market.';continue}const i=I(x,y),k=S.g[i],r=root(x,y),o=r.o,hit={x,y,a};
+    if(a==='till'&&!o&&(k==='s'||k==='g'))return hit;
+    if(a==='plant'&&k==='t'&&!o)return S.seeds[seed]?hit:{no:'You have no seeds left. Buy some at the market.'};
+    if(a==='water'){if(k==='t'&&!moist(x,y)&&S.w[i]<WET*.6){if(S.can)return hit;no='The can is empty. Fill it at the river.'}
+      else if(k==='t'&&moist(x,y))no??='The river keeps this bed wet.'}
+    if(a==='fert'&&o?.k==='crop'&&S.rich[i]){no??='The flood left this soil rich. It needs no fertilizer yet.';continue}
+    if(a==='fert'&&o?.k==='crop'&&!o.fed&&stageOf(o)<3)return S.fert?hit:{no:'No fertilizer left. Every third harvest gives you some, or buy it at the market.'};
+    if(a==='harvest'&&(o?.k==='crop'&&stageOf(o)===3||(o?.k==='tree'||o?.k==='coop')&&o.n))return count(S.hands)<HANDS?hit:{no:S.cart?'Your hands are full. Load the cart.':'Your hands are full. Place your cart from Build.'};
+  }
+  if(a==='water'&&S.can<CAN)for(const[x,y]of spots)if(inMap(x,y)&&mine(x,y)&&isW(x,y))return{x,y,a:'fill'};
+  return{no:no||{till:'Face some bare soil to till it.',plant:'Face a tilled bed to plant.',water:S.can<CAN?'Stand by a dry bed or the river.':'Stand by a dry bed to water it.',fert:'Stand by a growing crop to fertilize it.',harvest:'Nothing here is ripe yet.'}[a]};
+}
+// The moving button changes with where you stand and what you carry
+function haul(){
+  const h=count(S.hands),c=S.cart?count(S.cart.load):0,cn=cartNear()||S.pull,st=beside('store');
+  if(st&&(h||cn&&c))return{label:'Store',a:'store'};
+  if(S.pull)return h&&c<CART?{label:'Load',a:'load'}:{label:'Let go',a:'drop'};
+  if(cn&&h&&c<CART)return{label:'Load',a:'load'};
+  const[fx,fy]=front(),facing=inMap(fx,fy)&&root(fx,fy).o?.k==='factory';if(facing||!cn&&beside('factory'))return{label:'Factory',a:'factory'};
+  if(cn)return{label:'Pull',a:'pull'};
+  if(beside('house'))return{label:'Sleep',a:'sleep'};
+  return{label:'Move',no:h?(S.cart?'Carry these to your cart or your storage.':'Place your cart from Build, then load it.'):S.cart?'Stand by your cart to pull it.':'Harvest something, then place your cart from Build.'};
+}
+function gain(k,x,y,n=1){S.hands[k]=(S.hands[k]||0)+n;fly(x*T+8,y*T+2,'+'+n,PAL.W,k);SFX.get()}
+function work(a){
+  if(me.act>0||intro||!$('sheet').hidden)return;
+  if(a==='place')return place();
+  if(a==='remove'){const[x,y]=front();if(!inMap(x,y)||!mine(x,y)||!root(x,y).o&&!'tgpc'.includes(S.g[I(x,y)]))return nope('Nothing to remove in front of you.');if(root(x,y).o?.k==='store'&&built('factory'))return nope('The factory needs this storage. Remove the factory first.');return begin2({a,x,y},'shovel')}
+  const h=a==='move'?haul():find(a);if(h.no)return nope(h.no);
+  if(a==='move')return perform(h);
+  begin2(h,{till:'hoe',plant:'seeds',water:'can',fill:'can',fert:'fert',harvest:null,bug:null}[h.a]);
+}
+let job=null,noAt=0;
+const nope=m=>{if(Date.now()-noAt<1200)return;noAt=Date.now();say(m);SFX.no()};
+function begin2(h,t){const[x,y]=feet();if(h.x!==x||h.y!==y)face(h.x-x,h.y-y);me.tool=t;me.act=t?.26:.14;job=h}
+function place(){
+  const b=BUILDS[sel],[x,y]=site(sel),X=x*T+8,Y=y*T+8,i=I(x,y),st=S.stats,w=b.w||1,h=b.h||1;
+  if(built(sel))return nope(`You already have a ${b.name.toLowerCase()}.`);
+  if(!canBuild(sel,x,y))return nope(sel==='channel'?'A channel has to touch the river or another channel.':sel==='bridge'?'Face the water to place a bridge.':sel==='factory'?(built('store')?'The factory has to stand right beside your storage.':'Place your storage first. The factory goes beside it.'):'There is no room for that here.');
+  if(under(x,y))return nope('Wait for the flood to go down.');
+  if(S.coins<b.cost)return nope(`${b.name} costs ${b.cost} coins.`);
+  if(b.cost){S.coins-=b.cost;fly(X,Y-4,'-'+b.cost,PAL.Y)}
+  if(sel==='cart')S.cart={x:X,y:y*T+12,left:false,load:{}};
+  else if(sel==='grass'||sel==='path')S.g[i]=sel[0];
+  else if(sel==='channel'){S.g[i]='c';S.w[i]=0}
+  else{for(let j=0;j<h;j++)for(let k=0;k<w;k++)S.o[I(x+k,y+j)]={k:'ref',x,y};S.o[i]={k:sel,...(sel==='tree'?{gr:0,n:0,age:0}:sel==='coop'?{gr:0,n:0}:sel==='factory'?{make:null,busy:null,p:0,cond:100}:{})}}
+  const done=sel;if(sel in st)st[sel]++;if(sel==='coop')flock();burst(X,Y,['#c78a5a',PAL.W,PAL.S]);SFX.build();paintAt(x,y);me.tool='build';me.act=.2;
+  if(done==='cart')say('Harvest into your hands, then load the cart and pull it.');if(sel==='cart'&&!built('store'))sel='store';if(done==='factory')say('Face the factory and tap Factory to choose what it makes.');if(done==='store')say('Bring crops here to store them. The market sells from storage.');
+  dirty=true;seen.tray='';ui();
+}
+function perform(q){
+  const{x,y}=q,st=S.stats,i=x===undefined?0:I(x,y),X=x*T+8,Y=y*T+8;
+  if(q.a==='till'){S.g[i]='t';st.till++;burst(X,Y,['#6d4031','#a3643e','#c78a5a']);SFX.till();paintAt(x,y)}
+  else if(q.a==='plant'){S.seeds[seed]--;S.o[i]={k:'crop',c:seed,gr:0};st.plant++;SFX.plant();if(!S.seeds[seed])nextSeed(true)}
+  else if(q.a==='water'){S.can--;S.w[i]=WET;st.water++;burst(X,Y-4,[PAL.C,PAL.W,PAL.c]);SFX.water();paintAt(x,y)}
+  else if(q.a==='fill'){S.can=CAN;burst(X,Y,[PAL.C,PAL.W]);SFX.water();say('Watering can filled.')}
+  else if(q.a==='fert'){S.fert--;S.o[i].fed=1;st.fert++;burst(X,Y,[PAL.l,PAL.Y,PAL.G],10);SFX.plant()}
+  else if(q.a==='bug'){delete S.o[i].bug;st.bugs++;burst(X,Y,['#c9a2f5','#8a5bc4',PAL.l]);beep(700,.07,'square',.04,240)}
+  else if(q.a==='harvest'){const r=root(x,y),o=r.o;
+    if(o.k==='crop'){const c=CROPS[o.c];gain(o.c,x,y);burst(X,Y,[PAL.G,PAL.l]);st.harvest++;if(S.rich[i]){st.silt++;if(!--S.rich[i])paintAt(x,y)}if(c.again){o.gr=c.secs-c.again;delete o.fed}else S.o[i]=null;
+      if(st.harvest%3===0){S.fert++;fly(X+12,Y-12,'+1',PAL.l,'fert')}}
+    else{const n=Math.min(o.n,HANDS-count(S.hands));gain(o.k==='tree'?'apple':'egg',x,y,n);o.n-=n;if(o.k==='tree')o.gr=0}}
+  else if(q.a==='load'){const n=pour(S.hands,S.cart.load,CART-count(S.cart.load));fly(S.cart.x,S.cart.y-14,'+'+n,PAL.W);SFX.build()}
+  else if(q.a==='store'){let n=pour(S.hands,S.store);if(S.cart&&(S.pull||cartNear()))n+=pour(S.cart.load,S.store);st.stored+=n;const r=beside('store');fly(r.x*T+16,r.y*T,'+'+n,PAL.W);SFX.coin()}
+  else if(q.a==='pull'){S.pull=true;SFX.plant()}else if(q.a==='drop'){S.pull=false;SFX.plant()}
+  else if(q.a==='sleep')sleep();
+  else if(q.a==='factory')return works();
+  else if(q.a==='remove'){
+    const[fx,fy]=feet(),r=root(x,y),o=r.o;let back=0;
+    if(o){const b=BUILDS[o.k];if(b){back=b.cost>>1;for(let j=0;j<(b.h||1);j++)for(let k=0;k<(b.w||1);k++)S.o[I(r.x+k,r.y+j)]=null;if(o.k==='coop')flock()}else S.o[i]=null}
+    else{back=S.g[i]==='c'?BUILDS.channel.cost>>1:0;S.g[i]='s';S.w[i]=0}
+    if(back){S.coins+=back;fly(X,Y-4,'+'+back,PAL.Y)}burst(X,Y,['#6d4031','#a3643e']);SFX.till();paintAt(x,y);seen.tray=''}
+  dirty=true;ui();
+}
+const price=k=>Math.round(GOODS[k].sell*(S.hot===k?1.5:1));
+function sell(k){let sum=0;for(const g of k?[k]:Object.keys(S.store)){sum+=(S.store[g]||0)*price(g);delete S.store[g]}
+  if(!sum)return;const was=Object.keys(CROPS).filter(open);S.coins+=sum;S.earned+=sum;S.stats.sold+=sum;SFX.coin();
+  const got=Object.keys(CROPS).filter(c=>open(c)&&!was.includes(c));if(got.length)say(`${got.map(c=>CROPS[c].name).join(' and ')} seed is now for sale.`);
+  dirty=true;ui();market()}
+function buy(k,n){const c=(k==='fert'?FERT:CROPS[k].cost)*n;if(S.coins<c)return;S.coins-=c;if(k==='fert')S.fert+=n;else{S.seeds[k]=(S.seeds[k]||0)+n;if(!S.seeds[seed])seed=k}
+  SFX.get();dirty=true;ui();market()}
+function buyLand(i){const c=landPrice();if(S.coins<c||S.land[i])return;S.coins-=c;S.land[i]=true;S.stats.land++;SFX.goal();say(`${FIELDS[i]} is yours.`);dirty=true;ui();market()}
+const nextSeed=quiet=>{const ks=Object.keys(CROPS).filter(k=>S.seeds[k]);if(!ks.length)return quiet||say('No seeds left. Buy some at the market.');seed=ks[(ks.indexOf(seed)+1)%ks.length];ui()};
+function grow(dt){ // closed form, so an hour away costs the same as one frame. Insects only hold crops back in live play, never while you are away
+  let last=[];
+  for(let i=0;i<N;i++){const o=S.o[i],w=S.w[i];
+    if(o){
+      if(o.k==='crop'&&!(o.bug&&dt<1))o.gr=Math.min(CROPS[o.c].secs,o.gr+(moist(i%W,i/W|0)?dt:Math.min(dt,w))*(o.fed||S.rich[i]?2:1));
+      if(o.k==='tree'){const a=Math.max(0,o.age+dt-60);o.age=Math.min(60,o.age+dt);if(o.age>=60&&o.n<3){o.gr+=Math.min(dt,a||dt);if(o.gr>=TREE){o.n=3;o.gr=0}}}
+      if(o.k==='factory')produce(o,dt);
+      if(o.k==='coop'&&o.n<3){o.gr+=dt;const n=Math.floor(o.gr/EGG);o.n=Math.min(3,o.n+n);o.gr=o.n<3?o.gr%EGG:0}}
+    if(w>0){S.w[i]=Math.max(0,w-dt);if(!S.w[i])last.push(i)}}
+  if(last.length>12)paint(0,0,W-1,H-1);else last.forEach(i=>paint(i%W,i/W|0,i%W,i/W|0));
+}
+function newDay(){S.day++;S.rain=Math.random()<.3?1:0;const k=Object.keys(CROPS).filter(open);S.hot=k[Math.floor(Math.random()*k.length)];dirty=true;
+  const news=season();if(news&&S.winterAt-S.day<=0||news&&S.winterAt-S.day>NOTICE)return say(`Day ${S.day}. ${news}`);
+  if(!winter()&&S.stats.harvest>=3&&S.day-S.lastFlood>2&&Math.random()<.35){S.flood=1;S.rain=1;SFX.no();return say(`Day ${S.day}. The river is rising and will flood this afternoon. Harvest everything within ${REACH} tiles of it.`)}
+  if(news){SFX.no();return say(`Day ${S.day}. ${news}`)}
+  say(`Day ${S.day}. ${S.rain?(winter()?'Heavy snow is coming. ':'Rain is coming. '):''}${CROPS[S.hot].name} sells for half as much again today.`)}
+function sleep(){const left=(1.25-S.t)%1||1;if(S.flood===1)flood();S.flood=0;grow(left*DAY);newDay();S.t=.251;SFX.goal()} // just past dawn, or the next tick would start another day
+
+function tick(dt){
+  S.t+=dt/DAY;if(S.t>=1)S.t-=1;const morning=S.t>=.25&&S.t-dt/DAY<.25;if(morning)newDay();
+  if(rainy()){let hit=false;for(let i=0;i<N;i++)if(S.g[i]==='t'){if(!S.w[i])hit=true;S.w[i]=Math.max(S.w[i],30)}if(hit)paint(0,0,W-1,H-1)}
+  grow(dt);river();pests(dt);
+  const[x,y]=feet();if(!S.stats.cross&&S.g[I(x,y)]!=='r'){let e=x;while(e<W&&S.g[I(e,y)]!=='r')e++;if(e===W)S.stats.cross=1}
+  const G=GOALS[S.goal];if(G&&G[1](S.stats)>=G[2]){S.goal++;S.coins+=G[3];SFX.goal();dirty=true;if(G[3])fly(S.px,S.py-20,'+'+G[3],PAL.Y,'coin');
+    if(!GOALS[S.goal])say('The bare soil is a farm now. Keep growing it however you like.')}
+  // never leave anyone stuck with nothing to plant
+  if(S.coins<Math.min(...Object.keys(CROPS).filter(open).map(k=>CROPS[k].cost))&&!count(S.seeds)&&!count(S.hands)&&!count(S.store)&&!(S.cart&&count(S.cart.load))&&!S.o.some(o=>o&&(o.k==='crop'||o.k==='tree'||o.k==='coop'))){S.seeds.tomato=3;seed='tomato';say('A neighbour gives you 3 tomato seeds.');dirty=true}
+  ui();
+}
+
+/* ---------- Crows and insects ----------
+   Both cost time, never coins: an eaten crop drops back to half grown, an infested one stops growing. */
+let crows=[], swell=0;
+const guarded=(k,r,i)=>S.o.some((o,j)=>o?.k===k&&Math.max(Math.abs(j%W-i%W),Math.abs((j/W|0)-(i/W|0)))<=r);
+const cropsWhere=f=>{const a=[];S.o.forEach((o,i)=>{if(o?.k==='crop'&&f(o,i))a.push(i)});return a};
+const any=a=>a[Math.floor(Math.random()*a.length)];
+const tasty=()=>cropsWhere((o,i)=>stageOf(o)===3&&!crows.some(c=>c.i===i&&c.mode!=='out')&&!guarded('scare',SCARE,i));
+function pests(dt){ // new arrivals; only while someone is playing
+  if(S.stats.harvest<3)return; // let a new farm find its feet
+  if(S.t>.27&&S.t<.74&&!rainy()&&(S.crowIn-=dt)<=0){const a=tasty();S.crowIn=a.length?60+Math.random()*50:8;
+    for(let n=Math.min(4,1+(a.length/6|0));n--&&a.length;){const i=any(a);a.splice(a.indexOf(i),1);const tx=i%W*T+8,ty=(i/W|0)*T+8,side=Math.random()<.5?-1:1;crows.push({i,tx,ty,x:tx+side*(150+n*24),y:ty-110-n*14,gy:ty+4,mode:'in',t:0,left:side>0})}
+    if(a.length||crows.length){say('Crows are after your ripe crops. Run at them to scare them off.');SFX.caw()}}
+  if(winter())return;
+  if((S.bugIn-=dt)<=0){
+    const sick=cropsWhere(o=>o.bug),well=(o,i)=>!o.bug&&stageOf(o)>0&&!guarded('coop',HENS,i);
+    if(sick.length){ // spread to plants right beside them
+      const next=cropsWhere((o,i)=>well(o,i)&&sick.some(j=>Math.abs(j%W-i%W)+Math.abs((j/W|0)-(i/W|0))===1));if(next.length&&sick.length<12)S.o[any(next)].bug=1;S.bugIn=14}
+    else{const a=cropsWhere(well);if(a.length){S.o[any(a)].bug=1;S.bugIn=18;say('Insects on your crops. Stand close and tap Catch before they spread.');SFX.no()}else S.bugIn=10}}
+  else if(S.bugIn<=18&&S.bugIn>0&&S.buggy&&!S.o.some(o=>o?.bug))S.bugIn=80+Math.random()*60; // all caught: a rest
+  S.buggy=S.o.some(o=>o?.bug);
+}
+function flyCrows(dt){
+  for(const c of crows){const o=S.o[c.i];c.t+=dt;
+    if(c.mode!=='out'&&gap(c.x,c.y)<30){c.mode='out';c.t=0;c.left=S.px>c.x;S.stats.crows++;dirty=true;burst(c.x,c.y,[PAL.K,PAL.o],5);SFX.caw()}
+    else if(c.mode!=='out'&&(o?.k!=='crop'||stageOf(o)<3||guarded('scare',SCARE,c.i))){c.mode='out';c.t=0}
+    if(c.mode==='in'){const dx=c.tx-c.x,dy=c.ty-c.y,d=Math.hypot(dx,dy),v=72*dt;if(d<=v){c.x=c.tx;c.y=c.ty;c.mode='eat';c.t=0}else{c.x+=dx/d*v;c.y+=dy/d*v;c.left=dx<0}}
+    else if(c.mode==='eat'&&c.t>9){o.gr=CROPS[o.c].secs*.55;delete o.fed;burst(c.x,c.y,[PAL.G,PAL.l]);dirty=true;c.mode='out';c.t=0}
+    else if(c.mode==='out'){c.x+=(c.left?-95:95)*dt;c.y-=70*dt}}
+  crows=crows.filter(c=>c.mode!=='out'||c.t<3);
+}
+
+/* ---------- Floods ----------
+   Announced at dawn, in by afternoon. Every crop within REACH tiles of the river dies;
+   that soil then counts as fertilized for its next SILT harvests. */
+function flood(){let lost=0;
+  for(let i=0;i<N;i++)if(BANK[i]>0&&BANK[i]<=REACH){if(S.o[i]?.k==='crop'){S.o[i]=null;lost++}if('stg'.includes(S.g[i])){S.rich[i]=SILT;if(S.g[i]==='t')S.w[i]=WET}}
+  S.lastFlood=S.day;dirty=true;paint(0,0,W-1,H-1);return lost}
+function river(){
+  if(S.flood===1&&S.t>=CREST){const n=flood();S.flood=2;beep(90,1.2,'sawtooth',.09,45);say(n?`The river burst its banks and drowned ${n} crop${n>1?'s':''}.`:'The river burst its banks. You lost no crops.')}
+  else if(S.flood===2&&(S.t>=EBB||S.t<CREST)){S.flood=0;dirty=true;say(`The flood is over. Soil within ${REACH} tiles of the river needs no fertilizer for ${SILT} harvests.`)}
+}
+
+/* ---------- Winter ----------
+   Falls at dawn after NOTICE days of warning and takes TOLL of the crops still in the field.
+   Hands, cart, storage, seeds and trees are safe. No floods or insects while it lasts. */
+function season(){ // called each dawn; returns what to announce, if anything
+  const left=S.winterAt-S.day;
+  if(left===0){const a=cropsWhere(()=>true),n=Math.round(a.length*TOLL);for(let k=0;k<n;k++){const i=any(a);a.splice(a.indexOf(i),1);S.o[i]=null}
+    S.o.forEach(o=>{if(o)delete o.bug});S.buggy=false;paint(0,0,W-1,H-1);
+    return n?`Winter is here. The frost killed ${n} of your ${n+a.length} crops.`:'Winter is here. You had no crops in the field to lose.'}
+  if(left===-COLD){S.winterAt+=YEAR;S.stats.winters++;paint(0,0,W-1,H-1);return'Spring is back. The snow has melted.'}
+  if(left>0&&left<=NOTICE)return`Winter comes in ${left} day${left>1?'s':''} and kills most crops left in the field. Harvest and store what you can.`;
+}
+
+/* ---------- Factory ----------
+   Takes crops from storage and puts products back in it. Each product wears it down:
+   under half condition it runs at half speed, at zero it stops until repaired. */
+function produce(o,dt){let n=0;
+  while(o.cond>0){
+    if(!o.busy){if(!o.make||(S.store[o.make]||0)<BATCH)break;if(!(S.store[o.make]-=BATCH))delete S.store[o.make];o.busy=o.make;o.p=0}
+    const v=o.cond<50?.5:1,need=(MAKE-o.p)/v;if(dt<need){o.p+=dt*v;break}
+    dt-=need;const id=MADE[o.busy].id;S.store[id]=(S.store[id]||0)+1;o.busy=null;o.p=0;o.cond=Math.max(0,o.cond-WEAR);n++;
+    if(o.cond<=0)say('The factory has broken down. Repair it to start it again.');else if(o.cond<50&&o.cond+WEAR>=50)say('The factory is worn and runs at half speed. Give it a service.')}
+  if(n){S.stats.made+=n;dirty=true}return n}
+const theFactory=()=>S.o.find(o=>o?.k==='factory');
+const serviceCost=o=>o.cond<=0?REPAIR:Math.ceil((100-o.cond)/100*SERVICE);
+function works(){const o=theFactory();if(!o)return;const c=serviceCost(o),low=o.make&&(S.store[o.make]||0)<BATCH;
+  const now=o.cond<=0?'It has broken down and needs a repair.':o.busy?`Making ${MADE[o.busy].name.toLowerCase()}, ${Math.floor(o.p/MAKE*100)}% done.`:!o.make?'Choose what to make.':low?`Waiting for ${BATCH} ${GOODS[o.make].name.toLowerCase()} in storage.`:'Starting up.';
+  sheet(`<h2>Factory</h2><p>${now} It uses crops from your storage and puts the products back there to sell.</p>
+  <h3>Condition ${o.cond}%</h3><div class="bar"><i style="width:${o.cond}%;background:var(${o.cond<50?'--pink':'--river'})"></i></div><p>${o.cond<=0?'Repair it to start it again.':o.cond<50?'Worn: it runs at half speed.':'Every product wears it down. Under 50% it slows, at 0% it stops.'}</p>
+  ${c?`<div class="btns"><button class="${o.cond<50?'go':''}" data-service ${S.coins<c?'disabled':''}>${o.cond<=0?'Repair':'Service'} for ${c} coins</button></div>`:''}
+  <h3>Make from ${BATCH} crops each</h3>${Object.entries(MADE).filter(([k])=>k in CROPS?open(k):S.store[k]||S.store[MADE[k].id]||S.stats[k==='apple'?'tree':'coop']).map(([k,m])=>`<div class="row"><canvas data-i="${m.id}"></canvas><div>${m.name}<small>${m.sell} coins, raw crops ${GOODS[k].sell*BATCH}. Stored: ${S.store[k]||0}</small></div><button class="${o.make===k?'go':''}" data-make="${k}">${o.make===k?'Stop':'Make'}</button></div>`).join('')}<div class="btns"><button data-x>Back to the farm</button></div>`)}
+function service(){const o=theFactory(),c=serviceCost(o);if(S.coins<c)return;S.coins-=c;o.cond=100;SFX.build();dirty=true;ui();works()}
+
+/* ---------- Walking ---------- */
+const face=(dx,dy)=>{me.dir=Math.abs(dx)>Math.abs(dy)?dx<0?'left':'right':dy<0?'up':'down'};
+const keys=new Set(),stick={x:0,y:0};let held=null;
+function move(dt){
+  me.moving=false;if(me.act>0){me.act-=dt;if(me.act<=0&&job){const j=job;job=null;perform(j)}return}
+  let kx=stick.x||(keys.has('right')?1:0)-(keys.has('left')?1:0),ky=stick.y||(keys.has('down')?1:0)-(keys.has('up')?1:0);
+  if(kx||ky){
+    const l=Math.hypot(kx,ky),sp=(S.pull?62:76)*(under(...feet())?.6:1)*Math.min(1,l)*dt;kx*=sp/l;ky*=sp/l;
+    const free=(x,y)=>[[-4,-3],[4,-3],[-4,1],[4,1]].every(([a,b])=>!solid(Math.floor((x+a)/T),Math.floor((y+b)/T)));
+    const stuck=!free(S.px,S.py),px=S.px,py=S.py;if(stuck||free(S.px+kx,S.py))S.px+=kx;if(stuck||free(S.px,S.py+ky))S.py+=ky;
+    S.px=Math.max(5,Math.min(W*T-5,S.px));S.py=Math.max(6,Math.min(H*T-3,S.py));
+    if(Math.abs(Math.abs(kx)-Math.abs(ky))>sp*.12||me.dir==='')face(kx,ky);me.moving=px!==S.px||py!==S.py;me.step+=sp;
+    if(S.pull){const c=S.cart,dx=S.px-c.x,dy=S.py-c.y,d=Math.hypot(dx,dy);if(d>17){c.x+=dx/d*(d-17);c.y+=dy/d*(d-17);if(Math.abs(dx)>2)c.left=dx<0;c.roll=(c.roll||0)+sp}}
+  }
+  if(held&&(held.again||Date.now()-held.at>330)){const a=held.a;if(a!=='move'&&a!=='place'&&a!=='remove'){if(!find(a).no){held.again=true;work(a)}}else if(a==='place'&&['grass','path','fence','channel','bridge'].includes(sel)){const[x,y]=site(sel);if(canBuild(sel,x,y)&&S.coins>=BUILDS[sel].cost)place()}}
+}
+function flock(){hens=[];S.o.forEach((o,i)=>{if(o?.k==='coop')for(let n=0;n<2;n++){const x=(i%W)*T+10+n*12,y=(i/W|0)*T+36;hens.push({x,y,hx:x,hy:y,tx:x,ty:y,wait:n,left:n>0})}})}
+function peck(dt){for(const h of hens){h.go=false;if(h.wait>0){h.wait-=dt;continue}const dx=h.tx-h.x,dy=h.ty-h.y,d=Math.hypot(dx,dy);
+  if(d<1){h.wait=1+Math.random()*3;const x=h.hx+(Math.random()-.5)*70,y=h.hy+(Math.random()-.4)*44;h.tx=h.x;h.ty=h.y;if(!solid(Math.floor(x/T),Math.floor(y/T))){h.tx=x;h.ty=y}}
+  else{const nx=h.x+dx/d*18*dt,ny=h.y+dy/d*18*dt;if(solid(Math.floor(nx/T),Math.floor(ny/T))&&!solid(Math.floor(h.x/T),Math.floor(h.y/T))){h.tx=h.x;h.ty=h.y}else{h.x=nx;h.y=ny;h.left=dx<0;h.go=true}}}}
+
+/* ---------- Interface ---------- */
+let sayT;const say=m=>{$('toast').textContent=m;$('toast').hidden=false;clearTimeout(sayT);sayT=setTimeout(()=>$('toast').hidden=true,Math.max(3600,m.length*75))};
+const text=(id,v)=>{if(seen[id]!==v){seen[id]=v;$(id).textContent=v}};
+const lit=(id,on)=>{if(seen['l'+id]!==on){seen['l'+id]=on;$(id).classList.toggle('on',on)}};
+function ui(){
+  text('coins',S.coins);const m=Math.floor(S.t*144)*10;text('clock',`Day ${S.day}, ${m/60|0}:${String(m%60).padStart(2,'0')}`);
+  const G=GOALS[S.goal];$('goal').hidden=!G;if(G){text('goalText',G[0]);text('goalNum',`${Math.min(G[2],G[1](S.stats))}/${G[2]}`)}
+  $('floodIn').hidden=!S.flood;if(S.flood)text('floodIn',S.flood===2?'The river is flooding':`Flood in ${Math.max(0,Math.ceil((CREST-S.t)*DAY))} seconds`);
+  const wi=S.winterAt-S.day,cold=winter();$('winterIn').hidden=!cold&&wi>NOTICE;if(cold||wi<=NOTICE){const n=cold?wi+COLD:wi;text('winterIn',cold?`Winter, ${n} day${n>1?'s':''} left`:n>1?`Winter in ${n} days`:'Winter comes tomorrow')}
+  text('n-seed',S.seeds[seed]||0);text('n-plant',count(S.seeds));text('n-water',S.can);text('n-fert',S.fert);text('n-market',count(S.store));$('n-market').hidden=!count(S.store);
+  if(seen.seed!==seed){seen.seed=seed;icon($('b-seed').querySelector('canvas'),seed);text('x-seed',CROPS[seed].name)}
+  for(const a of['till','plant','water','fert','harvest'])lit('b-'+a,!find(a).no);
+  text('x-harvest',find('harvest').a==='bug'?'Catch':'Harvest');
+  text('x-water',find('water').a==='fill'?'Fill':'Water');
+  const h=haul();lit('b-move',!h.no);text('x-move',h.label);const mi=h.a==='store'?'store':h.a==='sleep'?'house':h.a==='factory'?'factory':'cart';if(seen.mi!==mi){seen.mi=mi;icon($('b-move').querySelector('canvas'),mi)}
+  const n=count(S.hands),c=S.cart?count(S.cart.load):0;text('hold',`Hands ${n}/${HANDS}${S.cart?`  Cart ${c}/${CART}`:''}`);$('hold').hidden=building||!n&&!c;
+  const key=building+sel+built('cart')+built('store')+built('factory');if(seen.tray!==key){seen.tray=key;tray()}
+}
+const btn=(k,n,ic,num)=>`<button id="b-${k}" data-a="${k}"><canvas data-i="${ic}"></canvas><span id="x-${k}">${n}</span>${num?`<em id="n-${k}"></em>`:''}</button>`;
+$('pad').innerHTML=btn('seed','Tomato','tomato',1)+btn('build','Build','build')+btn('market','Market','basket',1)+btn('till','Till','hoe')+btn('plant','Plant','seeds',1)+btn('water','Water','can',1)+btn('fert','Fertilize','fert',1)+btn('harvest','Harvest','hand')+btn('move','Move','cart');
+$('buildPad').innerHTML=btn('remove','Remove','shovel')+btn('done','Done','hand')+btn('place','Place','build');
+function mode(on){building=on;$('pad').hidden=on;$('buildPad').hidden=!on;ui()}
+function tap(a){if(a==='seed')nextSeed();else if(a==='build')mode(true);else if(a==='done')mode(false);else if(a==='market')market();else return false;SFX.plant();return true}
+for(const p of[$('pad'),$('buildPad')]){
+  p.addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b)return;e.preventDefault();const a=b.dataset.a;if(['seed','build','market','done'].includes(a))return;
+    b.setPointerCapture(e.pointerId);held={a,at:Date.now(),id:e.pointerId};b.classList.add('down');work(a)});
+  for(const n of['pointerup','pointercancel','lostpointercapture'])p.addEventListener(n,e=>{if(held?.id===e.pointerId)held=null;e.target.closest('button')?.classList.remove('down')});
+  p.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(!tap(b.dataset.a)&&e.detail===0)work(b.dataset.a)}); // detail 0: keyboard or screen reader
+  p.addEventListener('contextmenu',e=>e.preventDefault())}
+function tray(){
+  const el=$('tray'),left=el.scrollLeft;el.hidden=!building;if(!building)return;
+  el.innerHTML=Object.entries(BUILDS).map(([k,d])=>`<button data-k="${k}" class="${k===sel?'on':''} ${built(k)?'lock':''}"><canvas data-i="${k}"></canvas>${d.name}<span>${built(k)?'Placed':d.cost?d.cost+(d.cost>1?' coins':' coin'):'Free'}</span></button>`).join('');
+  icons(el);el.scrollLeft=left}
+$('tray').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;sel=b.dataset.k;
+  const tip={cart:'Your first cart is free. It holds 24 crops.',store:'Your first storage is free. Needs 2 by 2 tiles.',channel:'Channels spread from the river and keep beds beside them wet.',bridge:'Place bridges tile by tile across the water.',scare:'Keeps crows off crops up to 4 tiles away.',tree:'Bears 3 apples at a time once it is grown.',coop:'Two hens that lay eggs and eat insects up to 5 tiles away. Needs 2 by 2 tiles.',factory:'Turns stored crops into products that sell for more. Goes right beside your storage and needs 3 by 2 tiles.',house:'Sleep here until morning. Needs 3 by 2 tiles.'}[sel];if(tip)say(tip);ui()});
+
+/* Joystick: rests at the lower left and jumps to wherever the left thumb lands */
+{const z=$('zone'),b=$('stick'),k=$('knob');let id=null,ox=0,oy=0;
+  const go=e=>{let x=e.clientX-ox,y=e.clientY-oy;const d=Math.hypot(x,y),m=44;if(d>m){x*=m/d;y*=m/d}k.style.transform=`translate(${x}px,${y}px)`;const f=Math.min(1,d/m);if(f<.2)stick.x=stick.y=0;else{const n=Math.min(1,.45+f*.6)/(Math.hypot(x,y)||1);stick.x=x*n;stick.y=y*n}};
+  z.addEventListener('pointerdown',e=>{if(id!==null)return;e.preventDefault();id=e.pointerId;z.setPointerCapture(id);const r=b.getBoundingClientRect(),cx0=r.left+r.width/2,cy0=r.top+r.height/2;
+    if(Math.hypot(e.clientX-cx0,e.clientY-cy0)<r.width*.6){ox=cx0;oy=cy0}else{ox=e.clientX;oy=e.clientY;b.style.translate=`${ox-cx0}px ${oy-cy0}px`}b.classList.add('down');go(e)});
+  z.addEventListener('pointermove',e=>{if(e.pointerId===id)go(e)});
+  const end=e=>{if(e.pointerId!==id)return;id=null;stick.x=stick.y=0;k.style.transform='';b.style.translate='';b.classList.remove('down')};
+  for(const n of['pointerup','pointercancel','lostpointercapture'])z.addEventListener(n,end);z.addEventListener('contextmenu',e=>e.preventDefault())}
+
+let back;const sheet=h=>{const top=$('sheet').hidden?0:$('sheetBody').scrollTop;if($('sheet').hidden)back=document.activeElement;held=null;keys.clear();$('sheetBody').innerHTML=h;$('sheet').hidden=false;$('sheetBody').scrollTop=top;icons($('sheetBody'))};
+const shut=()=>{$('sheet').hidden=true;back?.focus?.({preventScroll:true})};
+function market(){const ks=Object.keys(GOODS).filter(k=>S.store[k]),sum=ks.reduce((a,k)=>a+S.store[k]*price(k),0),carry=count(S.hands)+(S.cart?count(S.cart.load):0);
+  const row=(k,n,c,has)=>`<div class="row"><canvas data-i="${k}"></canvas><div>${n}<small>${c} coins, have ${has}</small></div><div class="two"><button data-buy="${k}" data-n="1" ${S.coins<c?'disabled':''}>Buy 1</button><button data-buy="${k}" data-n="5" ${S.coins<c*5?'disabled':''}>Buy 5</button></div></div>`;
+  const next=Object.keys(CROPS).filter(k=>!open(k))[0];
+  sheet(`<h2>Market</h2><p>You have <b>${S.coins} coins</b>. ${GOODS[S.hot].name} is wanted today and pays <b>${price(S.hot)}</b>.</p><h3>Sell from storage</h3>${ks.map(k=>`<div class="row"><canvas data-i="${k}"></canvas><div>${S.store[k]} ${GOODS[k].name.toLowerCase()}<small class="${S.hot===k?'hot':''}">${price(k)} coins each</small></div><button data-sell="${k}">Sell for ${S.store[k]*price(k)}</button></div>`).join('')||`<p>${carry?'Take the crops you are carrying to your storage first.':'Your storage is empty.'}</p>`}${sum?`<div class="btns"><button class="go" data-sell="">Sell all for ${sum}</button></div>`:''}
+  <h3>Buy seeds and fertilizer</h3>${Object.keys(CROPS).filter(open).map(k=>row(k,CROPS[k].name+' seed',CROPS[k].cost,S.seeds[k]||0)).join('')}${row('fert','Fertilizer',FERT,S.fert)}${next?`<p>${CROPS[next].name} seed arrives after you sell ${CROPS[next].need-S.earned} more coins of crops.</p>`:''}${forSale().length?`<h3>Buy land</h3>${forSale().map(i=>`<div class="row"><canvas data-i="land"></canvas><div>${FIELDS[i]}<small>${landPrice()} coins</small></div><button data-land="${i}" ${S.coins<landPrice()?'disabled':''}>Buy field</button></div>`).join('')}`:''}<div class="btns"><button data-x>Back to the farm</button></div>`)}
+function menu(){sheet(`<h2>River farm</h2><p>Walk with your left thumb and work with your right. A lit button can be used where you stand; hold it to keep going as you walk. Beds touching the river or a channel stay wet, the rest need the can. Fertilized crops grow twice as fast.</p><p>Crows peck at ripe crops: run at them, or build a scarecrow. Insects stop crops growing and spread: catch them by hand, or keep hens nearby.</p><p>Some days the river floods. You are warned that morning: every crop within 2 tiles of the river is lost, but that soil then needs no fertilizer for 2 harvests.</p><p>Winter comes every 12 days and stays for 3. The first frost kills about 70% of the crops still in the field, so harvest and store them when the warning appears. Seeds, storage, the cart and trees are safe.</p><p>A factory beside your storage turns 3 crops into 1 product worth more. Service it before it wears out: a breakdown costs more to fix.</p><p>With a keyboard: WASD or arrows to walk, 1 to 6 for the actions, Space for whichever fits, Q for seed, B to build, M for the market.</p><p>${cloud?'Your farm is saved to your account.':'Your farm is saved in this browser.'}</p><claude-share></claude-share> <claude-comment></claude-comment><div class="btns"><button data-mute>${S.mute?'Turn sound on':'Turn sound off'}</button><button data-new>Start over</button><button class="go" data-x>Back to the farm</button></div>`)}
+$('menuBtn').addEventListener('click',menu);
+$('sheet').addEventListener('click',e=>{const b=e.target.closest('button');if(e.target===$('sheet'))return found?undefined:shut();if(!b)return;const d=b.dataset;
+  if('x'in d)shut();if('sell'in d)sell(d.sell);if('make'in d){const o=theFactory();o.make=o.make===d.make?null:d.make;dirty=true;SFX.plant();ui();works()}if('service'in d)service();if('land'in d)buyLand(+d.land);if('buy'in d)buy(d.buy,+d.n);if('mute'in d){S.mute=!S.mute;dirty=true;menu()}
+  if('new'in d)sheet('<h2>Start over?</h2><p>This clears the whole farm back to bare soil. It can’t be undone.</p><div class="btns"><button data-x>Keep my farm</button><button class="go" data-wipe>Clear it</button></div>');
+  if('wipe'in d){const m=S.mute;use(null);S.mute=m;dirty=true;save();shut()}
+  if('other'in d){use(found);found=null;canPush=true;shut()}if('mine'in d){found=null;canPush=true;dirty=true;shut()}});
+
+const KEY={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
+const best=()=>['harvest','plant','water','till'].find(a=>!find(a).no)||'move';
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||intro)return;if(!$('sheet').hidden){if(e.key==='Escape'&&!found)shut();return}
+  if(KEY[e.code]){keys.add(KEY[e.code]);e.preventDefault();return}if(e.repeat)return;
+  const hold=a=>{held={a,at:Date.now(),code:e.code};work(a)};
+  if(e.code==='Space'){if(e.target.closest?.('button')&&e.target.matches(':focus-visible'))return;e.preventDefault();hold(building?'place':best())}
+  else if(/^Digit[1-6]$/.test(e.code)&&!building)hold(['till','plant','water','fert','harvest','move'][e.code[5]-1]);
+  else if(e.code==='KeyX'&&building)work('remove');else if(e.code==='KeyQ')tap('seed');else if(e.code==='KeyB')mode(!building);else if(e.code==='KeyM')tap('market');else if(e.key==='Escape'&&building)mode(false)});
+addEventListener('keyup',e=>{keys.delete(KEY[e.code]);if(held?.code===e.code)held=null});addEventListener('blur',()=>{keys.clear();held=null});
+
+/* ---------- Saving: this browser at once, the player's account when available ---------- */
+const KEYN='river-farm-v1';let cloud=null,canPush=false,found=null,busy=false,again=false,bootAt=0,pushed=0;
+function save(){const d=pack();try{localStorage.setItem(KEYN,JSON.stringify(d))}catch{}dirty=false;push(d)}
+async function push(d,force){if(!cloud||!canPush||!d)return;if(busy){again=true;return}if(!force&&Date.now()-pushed<10000){again=true;return}
+  busy=true;again=false;pushed=Date.now();try{await cloud.set(d)}catch{again=true}busy=false}
+function use(d){S=unpack(d);job=null;held=null;crows=[];swell=S.flood===2?1:0;bits=[];seen={};
+  if(d?.at)grow(Math.max(0,Math.min(8*3600,(Date.now()-d.at)/1000)));
+  if(!S.seeds[seed])seed=Object.keys(S.seeds).find(k=>S.seeds[k])||'tomato';flock();paint(0,0,W-1,H-1);mode(false)}
+async function connect(){
+  const c=window.claude;if(!c?.use)return;const[db,user]=await Promise.all([c.use('db'),c.use('user')]);if(!db||!user)return;
+  const id=await user.id();if(!id)return;const doc=db.doc('data/users/'+id+'/farm');
+  await new Promise((done,fail)=>{let off;const stop=()=>setTimeout(()=>off?.());off=doc.onSnapshot(s=>{
+    if(s.metadata?.fromCache)return; // a cached miss is not proof that no farm is stored
+    cloud=doc;const d=s.exists?JSON.parse(JSON.stringify(s.data())):null;
+    if(d&&d.at>bootAt+1500){if(intro){use(d);canPush=true}else{found=d;sheet('<h2>Another farm found</h2><p>Your account has a newer save from another device. Which one do you want to keep?</p><div class="btns"><button class="go" data-other>Load the newer farm</button><button data-mine>Keep this one</button></div>')}}
+    else{canPush=true;if(bootAt)dirty=true}
+    stop();done()},fail)});
+}
+let ready=false;const allow=()=>{if(ready)return;ready=true;$('play').disabled=false;$('play').textContent=S.day>1||S.stats.till?'Continue':'Start farming'};
+function begin(){intro=false;$('title').hidden=true;$('top').hidden=$('bottom').hidden=$('zone').hidden=false;ui()}
+$('play').addEventListener('click',()=>{begin();SFX.get()});
+
+let last=0,acc=0,saveT=0,wall=Date.now();
+function frame(ms){
+  requestAnimationFrame(frame);const now=ms/1000,dt=Math.min(.1,now-last||0);last=now;
+  const away=(Date.now()-wall)/1000;wall=Date.now();if(away>2&&!intro)grow(Math.min(8*3600,away)); // tab was asleep
+  const paused=!$('sheet').hidden;
+  if(!intro&&!paused){move(dt);acc+=dt;if(acc>.12){tick(acc);acc=0}}
+  if(!paused){peck(dt);if(!intro)flyCrows(dt)}
+  if(!paused)swell=Math.max(0,Math.min(1,swell+(S.flood===2?dt:-dt)/3));
+  bits=bits.filter(b=>(b.life-=dt)>0);for(const b of bits){b.x+=b.vx*dt;b.y+=b.vy*dt;if(b.g!==0)b.vy+=160*dt}
+  saveT+=dt;if(saveT>2&&!intro){saveT=0;if(dirty||again)save()}
+  draw(now);
+}
+const bye=()=>{if(!intro){const d=pack();try{localStorage.setItem(KEYN,JSON.stringify(d))}catch{}push(d,true)}};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)bye()});addEventListener('pagehide',bye);
+addEventListener('resize',resize);
+function start(hot){
+  let d=hot?.farm||null;if(!d)try{d=JSON.parse(localStorage.getItem(KEYN))}catch{}
+  bootAt=d?.at||0;icons(document);resize();use(d);if(hot?.playing){allow();begin()}
+  requestAnimationFrame(frame);
+  if(window.claude?.use){connect().catch(()=>{}).finally(allow);setTimeout(allow,8000)}else allow();
+}
+window.claude?.hot?.snapshot?.(()=>({farm:pack(),playing:!intro}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
