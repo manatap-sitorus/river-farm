@@ -49,7 +49,10 @@ button:focus-visible{outline:3px solid var(--river);outline-offset:2px}
 #b-seed canvas,#b-build canvas,#b-market canvas{width:24px;height:24px;opacity:1}
 #buildPad{margin-top:64px}
 .pad .down{filter:brightness(1.25);transform:translateY(2px)}
-.pad em{position:absolute;top:2px;right:2px;font-style:normal;font-size:17px;background:var(--edge);color:var(--ink);padding:0 4px}
+/* no box behind the count: browser dark modes can recolor one to match its text. The icon moves over to make room */
+.pad em{position:absolute;top:4px;right:4px;font-style:normal;font-size:21px;line-height:1;color:var(--ink)}
+.pad .on em{color:#fff}
+.pad .num canvas{transform:translateX(-9px)}
 #zone{position:fixed;left:0;top:130px;bottom:0;width:calc(100% - 214px);max-width:60%;touch-action:none}
 #stick{position:absolute;left:calc(16px + env(safe-area-inset-left));bottom:calc(34px + env(safe-area-inset-bottom));width:116px;height:116px;border-radius:50%;background:#2a1b2e88;box-shadow:inset 0 0 0 4px #fbeedd77,0 0 0 3px #160d1966;display:grid;place-items:center;pointer-events:none}
 #knob{width:54px;height:54px;border-radius:50%;background:var(--ink);box-shadow:inset 0 -6px 0 var(--soft),0 0 0 3px var(--edge)}
@@ -694,7 +697,7 @@ function ui(){
   const n=count(S.hands),c=S.cart?count(S.cart.load):0;text('hold',`Hands ${n}/${HANDS}${S.cart?`  Cart ${c}/${CART}`:''}`);$('hold').hidden=building||!n&&!c;
   const key=building+sel+built('cart')+built('store')+built('factory');if(seen.tray!==key){seen.tray=key;tray()}
 }
-const btn=(k,n,ic,num)=>`<button id="b-${k}" data-a="${k}"><canvas data-i="${ic}"></canvas><span id="x-${k}">${n}</span>${num?`<em id="n-${k}"></em>`:''}</button>`;
+const btn=(k,n,ic,num)=>`<button id="b-${k}" data-a="${k}"${num?' class="num"':''}><canvas data-i="${ic}"></canvas><span id="x-${k}">${n}</span>${num?`<em id="n-${k}"></em>`:''}</button>`;
 $('pad').innerHTML=btn('seed','Tomato','tomato',1)+btn('build','Build','build')+btn('market','Market','basket',1)+btn('till','Till','hoe')+btn('plant','Plant','seeds',1)+btn('water','Water','can',1)+btn('fert','Fertilize','fert',1)+btn('harvest','Harvest','hand')+btn('move','Move','cart');
 $('buildPad').innerHTML=btn('remove','Remove','shovel')+btn('done','Done','hand')+btn('place','Place','build');
 function mode(on){building=on;$('pad').hidden=on;$('buildPad').hidden=!on;ui()}
