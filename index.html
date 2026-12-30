@@ -219,7 +219,8 @@ const forSale=()=>FIELDS.map((_,i)=>i).filter(i=>!S.land[i]&&(S.land[i^1]||S.lan
 
 /* ---------- State ---------- */
 // ground: s soil, t tilled, g grass, p path, c channel, r river
-const riverAt=(x,y)=>Math.abs(x+.5-(13+1.7*Math.sin(y*.36)+.7*Math.sin(y*.17+1)))<1.75;
+const wide=(x,y)=>Math.abs(x+.5-(13+1.7*Math.sin(y*.36)+.7*Math.sin(y*.17+1)))<1.75;
+const riverAt=(x,y)=>wide(x,y)&&wide(x+1,y); // the first version was one tile wider on the east side
 const I=(x,y)=>y*W+x, inMap=(x,y)=>x>=0&&y>=0&&x<W&&y<H;
 let S, seen={};
 function fresh(){
@@ -233,8 +234,14 @@ const pack=()=>JSON.parse(JSON.stringify({...S,at:Date.now(),g:S.g.join(''),w:S.
 function unpack(d){
   const f=fresh();if(!d||d.v!==1||typeof d.g!=='string'||d.g.length!==N)return f;
   const w=f.w,o=f.o,rich=f.rich;(d.rich||[]).forEach(([i,v])=>rich[i]=v);(d.w||[]).forEach(([i,v])=>w[i]=v);(d.o||[]).forEach(([i,v])=>o[i]={...v});
+  // Farms saved with the wider river: its old east edge becomes soil, and a bridge there is paid back.
+  // Where a channel started from that edge, the channel grows to meet the river instead.
+  const g=[...d.g];let paid=0;
+  for(let i=0;i<N;i++){const x=i%W,y=i/W|0;if(g[i]!=='r'||riverAt(x,y))continue;
+    if([[1,0],[0,1],[0,-1]].some(([a,b])=>inMap(x+a,y+b)&&d.g[I(x+a,y+b)]==='c')){g[i]='c';continue}
+    g[i]='s';if(o[i]?.k==='bridge'){o[i]=null;paid+=BUILDS.bridge.cost}}
   if(!d.winterAt)f.winterAt=Math.max(10,d.day+NOTICE+1); // farms from before winter existed get the full warning
-  return{...f,...d,g:[...d.g],w,o,rich,stats:{...f.stats,...d.stats},seeds:{...d.seeds},hands:{...d.hands},store:{...d.store},cart:d.cart?{...d.cart,load:{...d.cart.load}}:null};
+  return{...f,...d,coins:(d.coins||0)+paid,g,w,o,rich,stats:{...f.stats,...d.stats},seeds:{...d.seeds},hands:{...d.hands},store:{...d.store},cart:d.cart?{...d.cart,load:{...d.cart.load}}:null};
 }
 
 /* ---------- Terrain, painted once per change ---------- */
